@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")  # keys stay on the server
 
+import official  # noqa: E402
 import planner  # noqa: E402  (after load_dotenv so CLAUDE_MODEL is picked up)
 
 DEFAULT_EVENT = "Miami Dolphins vs Chicago Bears, Sunday Dec 13 2026, 1:00 PM, Hard Rock Stadium"
@@ -86,6 +87,15 @@ def render_plan(run: planner.Run) -> None:
         st.markdown(f"[Attendance source]({att['source_url']})")
     st.success(plan["headline"])
 
+    notices = plan.get("official_notices") or []
+    if notices:
+        st.markdown("#### 🏛️ Official notices")
+        for line in official.notice_lines(notices):
+            st.markdown(line)
+        st.caption(
+            "Government pages only. Motorcade routes are never published: only announced restrictions are shown."
+        )
+
     c1, c2, c3, c4 = st.columns([1, 1, 1, 2])
     c1.markdown(big_number("Leave by", plan["leave_by"]), unsafe_allow_html=True)
     c2.markdown(big_number("Arrive by", plan["arrive_by"]), unsafe_allow_html=True)
@@ -137,7 +147,8 @@ def render_plan(run: planner.Run) -> None:
     if not plan["sources"]:
         st.write("No sources.")
     for i, s in enumerate(plan["sources"], 1):
-        st.markdown(f"{i}. [{s['title']}]({s['url']}): {s['used_for']}")
+        badge = " 🏛️ official" if official.is_official(s["url"]) else ""
+        st.markdown(f"{i}. [{s['title']}]({s['url']}){badge}: {s['used_for']}")
 
     st.download_button(
         "Download plan (Markdown)",

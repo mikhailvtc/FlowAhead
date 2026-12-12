@@ -34,6 +34,7 @@ def fake_run(run, emit):
         ],
         "risks": [{"title": "Demo risk", "detail": PLACEHOLDER, "severity": "medium", "source_url": ""}],
         "other_events": [],
+        "official_notices": [],
         "assumptions": ["Demo stub: all values on this screen are placeholders."],
         "sources": [],
     }

@@ -17,6 +17,8 @@ import tavily.errors
 from anthropic import Anthropic
 from tavily import TavilyClient
 
+import official
+
 DEFAULT_MODEL = os.getenv("CLAUDE_MODEL", "claude-haiku-5-5")
 MAX_TOOL_TURNS = 5          # research turns before the plan is forced
 DEADLINE_S = 150            # wall-clock budget for one run
@@ -188,6 +190,7 @@ TOOLS = [
                         "required": ["name", "when", "where", "impact"],
                     },
                 },
+                "official_notices": official.NOTICES_SCHEMA,
                 "assumptions": {"type": "array", "items": {"type": "string"}},
                 "sources": {
                     "type": "array",
@@ -205,7 +208,7 @@ TOOLS = [
             "required": [
                 "event", "attendance", "headline", "leave_by", "arrive_by", "travel_time_estimate", "parking",
                 "route_advice", "timeline", "congestion_by_hour", "risks", "other_events",
-                "assumptions", "sources",
+                "official_notices", "assumptions", "sources",
             ],
         },
     },
@@ -376,6 +379,7 @@ def clean_plan(raw, seen_urls: set[str]) -> dict:
              "source_url": url_ok(e.get("source_url"))}
             for e in _as_list(raw.get("other_events")) if isinstance(e, dict)
         ][:8],
+        "official_notices": official.clean_notices(raw.get("official_notices"), seen_urls),
         "assumptions": [_text(a, 400) for a in _as_list(raw.get("assumptions")) if _text(a)][:8],
         "sources": [
             {"url": s["url"], "title": _text(s.get("title"), 160) or s["url"], "used_for": _text(s.get("used_for"), 200)}
@@ -478,11 +482,13 @@ def plan_arrival(
     started = time.monotonic()
     seen_urls: set[str] = set()
     messages: list = [{"role": "user", "content": build_request(event, origin, mode, party, goal)}]
-    system = SYSTEM.format(today=time.strftime("%A, %B %d, %Y"), turns=MAX_TOOL_TURNS)
+    system = SYSTEM.format(today=time.strftime("%A, %B %d, %Y"), turns=MAX_TOOL_TURNS) + official.PROMPT_ADDON
 
     try:
         client = Anthropic()
         tv = TavilyClient()
+        # One fixed scan of government sites, so this check never depends on the model.
+        messages[0]["content"] += official.scan(tv, seen_urls, emit)
         repairs_left = 1
         force_final = False
         announced = False
@@ -590,6 +596,7 @@ def plan_to_markdown(plan: dict) -> str:
     """Plain Markdown export of the plan."""
     ev = plan["event"]
     att = plan.get("attendance") or {}
+    notices = plan.get("official_notices") or []
     lines = [
         f"# Arrival plan: {ev['name']}",
         f"{ev['venue']} · {ev['date']} · starts {ev['start_time']}",
@@ -604,6 +611,7 @@ def plan_to_markdown(plan: dict) -> str:
         f"- Parking / drop-off: {plan['parking']['recommendation']}. {plan['parking']['details']}",
         f"- Route: {plan['route_advice']}",
         "",
+        *(["## Official notices", *[f"- {line}" for line in official.notice_lines(notices)], ""] if notices else []),
         "## Timeline",
         *[f"- {t['time']}: {t['what']}" for t in plan["timeline"]],
         "",
