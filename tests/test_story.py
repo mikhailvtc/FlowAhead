@@ -36,14 +36,15 @@ def test_every_place_of_the_story_has_a_point_on_the_map():
     assert ids and ids <= set(geo["places"])
 
 
-def test_both_languages_are_complete_and_simulation_is_labelled():
+def test_every_text_is_filled_in_and_simulation_is_labelled():
     html = storypage.build_html()
-    block = html[html.index("const T = {"):html.index("let lang")]
+    block = html[html.index("const T = {"):html.index("const t = ")]
     text = r'"(?:[^"\\]|\\.)*"'
-    pairs = re.findall(rf"\w+: \[\s*({text}),\s*({text})\s*\]", block)
-    assert len(pairs) > 60
-    assert len(pairs) == len(re.findall(r"\w+: \[", block))       # every key has an English and a Russian text
-    assert all(json.loads(en).strip() and json.loads(ru).strip() for en, ru in pairs)
+    texts = re.findall(rf"\w+:\s*({text})", block)
+    assert len(texts) > 60
+    assert len(texts) == len(re.findall(r"\w+:\s*\"", block))     # every key is one plain string
+    assert all(json.loads(x).strip() for x in texts)
+    assert not re.search("[\u0400-\u04ff]", html)                  # the story is in English only
     assert "simulated" in block.lower() and "DEMO" in block
 
 

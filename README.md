@@ -49,7 +49,7 @@ idea in one screen, on the real map of Wynwood:
 
 Real on this screen: coordinates, street lines and walking routes (OpenStreetMap), the posted 545 WYN rates.
 Simulated, and labelled so: guests' plans, bookings, acceptances and the concert. The comfortable level per
-entrance is an assumption. English and Russian.
+entrance is an assumption.
 
 ## Live example: this Build Day, in Wynwood
 
@@ -159,7 +159,6 @@ says so; no API calls are made.
 | `crowd.py` | Shared board: declared trips (SQLite), counts, the summary handed to the agent |
 | `buildday.py` | The Build Day example: parking options, cost of a stay, height check, demand forecast, ranking |
 | `wynwood_geo.json` | Venue, parking points and street lines from OpenStreetMap |
-| `i18n.py` | English and Russian interface |
 | `fake.py` | Offline stub for `USE_FAKE_CLAUDE=1` |
 | `tests/` | Unit tests, including the whole screen run offline with the stub |
 

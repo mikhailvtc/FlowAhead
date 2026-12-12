@@ -194,7 +194,6 @@ h1{font-size:20px;margin:2px 0 4px;letter-spacing:.1px}
     <div class="tools">
       <span class="chip sim" data-t="simchip"></span>
       <button class="chip btn" data-act="reset" data-t="reset"></button>
-      <button class="chip btn" data-act="lang" id="langbtn"></button>
     </div>
   </header>
   <main>
@@ -216,115 +215,104 @@ const GEO = /*__GEO__*/null;
 
 /* ---------- text ---------- */
 const T = {
-  tagline: ["See how guests of nearby events plan to arrive, and spread the flow before a queue forms.",
-            "Заранее видно, как гости соседних событий собираются приехать. Поток распределяется до того, как возникнет очередь."],
-  simchip: ["Demo · simulated crowd", "Демо · гости смоделированы"],
-  reset: ["↺ Reset", "↺ Сначала"],
-  now: ["Sat, Dec 12 · 10:40", "Сб, 12 дек · 10:40"],
-  clock: ["80 minutes before doors open", "80 минут до открытия дверей"],
-  r_guest: ["Guest", "Гость"], r_guest_s: ["link from the ticket", "ссылка из билета"],
-  r_org: ["Organizer", "Организатор"], r_org_s: ["who parks where, when", "кто, куда и когда"],
-  r_city: ["City", "Город"], r_city_s: ["all events together", "все события вместе"],
-  lg_venue: ["Your event: The DOCK", "Ваше событие: The DOCK"],
-  lg_pk: ["Parking: drivers planning 11:30–11:45", "Парковка: водителей на 11:30–11:45"],
-  lg_concert: ["Nearby concert lets out (simulated)", "Соседний концерт заканчивается (симуляция)"],
-  lg_walk: ["Walking routes (OpenStreetMap)", "Пешие маршруты (OpenStreetMap)"],
-  lg_closed: ["Kept clear by the city", "Город держит проезд свободным"],
-  g_eyebrow: ["Step 1 · Guest", "Шаг 1 · Гость"],
-  g_title: ["Your arrival, before you leave home", "Ваш приезд — ещё до выезда"],
-  g_sub: ["Opened from the link in the ticket.", "Открыто по ссылке из билета."],
-  g_ticket: ["Your ticket", "Ваш билет"],
-  g_plan: ["Your current plan", "Ваш текущий план"],
-  g_plan_v: ["Wynwood Garage · arrive 11:30", "Wynwood Garage · приезд в 11:30"],
-  g_plan_e: ["Wynwood Garage · arrive 11:15", "Wynwood Garage · приезд в 11:15"],
-  g_plan_o: ["545 WYN Garage · arrive 11:35", "545 WYN Garage · приезд в 11:35"],
-  g_alert_h: ["A concert next door ends at 11:30", "Рядом в 11:30 заканчивается концерт"],
-  g_alert: ["About 1,200 people leave Mana Wynwood, three blocks away, just as you arrive. {n} other drivers plan the same garage entrance in your 15 minutes.",
-            "Около 1 200 человек выходят из Mana Wynwood в трёх кварталах — как раз к вашему приезду. Ещё {n} водителей планируют тот же въезд в гараж в ваши 15 минут."],
-  g_compare: ["Compare two ways out of the peak", "Сравните два способа уйти от пика"],
-  o_early: ["Arrive earlier", "Приехать раньше"], o_other: ["Other parking", "Другая парковка"],
-  f_walk: ["Walk to venue", "Пешком"], f_same: ["Drivers in your window", "Водителей в ваше окно"],
-  f_queue: ["Entrance", "Въезд"], f_rate: ["Rate", "Тариф"],
-  rate_wg: ["see operator", "у оператора"], rate_545: ["$3/h, posted", "$3/ч, на сайте"],
-  min: ["min", "мин"],
-  lv_g: ["calm", "свободно"], lv_a: ["busy", "плотно"], lv_r: ["queue likely", "вероятна очередь"],
-  g_choose: ["Choose an option to continue", "Выберите вариант, чтобы продолжить"],
-  g_pay: ["Go to payment at the operator →", "Перейти к оплате у оператора →"],
-  g_saved: ["Your choice is saved. The organizer already sees it in the forecast.", "Выбор сохранён. Организатор уже видит его в прогнозе."],
-  g_booked_h: ["Booking confirmed", "Бронь подтверждена"],
-  g_booked: ["Simulated confirmation. The organizer now counts you as booked, not just planned.",
-             "Подтверждение смоделировано. Организатор теперь учитывает вас как бронь, а не просто как план."],
-  g_city: ["City notice: {s} is kept clear for emergency services, 11:00–13:00. Recommendations already avoid it.",
-           "Сообщение города: {s} — проезд держат свободным для экстренных служб, 11:00–13:00. Рекомендации уже обходят этот участок."],
-  next_org: ["Next: what the organizer sees →", "Дальше: что видит организатор →"],
-  next_city: ["Next: what the city sees →", "Дальше: что видит город →"],
-  next_guest: ["← Back to the guest", "← Вернуться к гостю"],
-  m_demo: ["DEMO", "ДЕМО"],
-  m_title: ["Handing you over to the parking operator", "Передаём вас оператору парковки"],
-  m_text: ["FlowAhead does not take payments. In the product you would pay on the operator's own page, and the operator would send back one thing: the booking is confirmed.",
-           "FlowAhead не принимает оплату. В продукте вы платите на странице самого оператора, а он возвращает одно: бронь подтверждена."],
-  m_note: ["In this demo no page is opened and nothing is charged.", "В демо страница не открывается и деньги не списываются."],
-  m_ok: ["Simulate a confirmed booking", "Смоделировать подтверждённую бронь"], m_cancel: ["Close", "Закрыть"],
-  m_window: ["Arrival window", "Окно приезда"], m_op: ["Operator", "Оператор"],
-  op_eyebrow: ["Step 2 · Organizer", "Шаг 2 · Организатор"],
-  op_title: ["Who is coming where, and when", "Кто, куда и когда приедет"],
-  op_sub: ["Drivers of Build Day at The DOCK, by parking and 15-minute window.", "Водители Build Day в The DOCK — по парковкам и 15-минутным окнам."],
-  k_plan: ["drivers shared a plan", "водителей поделились планом"], k_book: ["already booked a space", "уже забронировали место"],
-  k_peak: ["peak at one entrance in 15 min", "пик на одном въезде за 15 мин"],
-  key_p: ["Planned", "Планируют"], key_b: ["Booked", "Забронировали"], key_t: ["Comfortable for one entrance (assumption)", "Комфортно для одного въезда (допущение)"],
-  comfy: ["comfortable", "комфортно"],
-  op_warn_h: ["Too many plan one entrance", "Слишком многие планируют один въезд"],
-  op_warn: ["{n} drivers plan Wynwood Garage at 11:30–11:45, right when the concert next door lets out. Comfortable is about {c}.",
-            "{n} водителей планируют Wynwood Garage на 11:30–11:45 — как раз когда заканчивается соседний концерт. Комфортно — около {c}."],
-  op_offer: ["Offer an alternative to 40 guests", "Предложить альтернативу 40 гостям"],
-  op_offer_s: ["“Arrive 15 minutes earlier” or “Park at 545 WYN, 4 minutes on foot”", "«Приехать на 15 минут раньше» или «545 WYN, 4 минуты пешком»"],
-  op_sent: ["Offer sent to 40 guests", "Предложение отправлено 40 гостям"],
-  op_acc: ["accepted", "приняли"], op_of: ["of", "из"],
-  op_split: ["{e} arrive earlier · {o} park at 545 WYN · {w} no answer yet", "{e} приедут раньше · {o} встанут в 545 WYN · {w} пока не ответили"],
-  op_done_h: ["The expected peak is down {p}%", "Ожидаемый пик снизился на {p}%"],
-  op_done: ["Wynwood Garage, 11:30–11:45: {a} → {b} drivers, back under the comfortable level, before anyone has left home.",
-            "Wynwood Garage, 11:30–11:45: {a} → {b} водителей — снова ниже комфортного уровня, и никто ещё не выехал."],
-  t_acc_e: ["Guest accepted: arrive 11:15", "Гость принял: приезд в 11:15"],
-  t_acc_o: ["Guest accepted: 545 WYN Garage", "Гость принял: 545 WYN Garage"],
-  t_you: ["Your choice reached the organizer", "Ваш выбор виден организатору"],
-  t_book: ["Demo: booking marked as confirmed", "Демо: бронь отмечена как подтверждённая"],
-  t_closed: ["{s}: kept clear. {n} guests re-advised before departure", "{s}: парковка закрыта, проезд для экстренных служб. {n} гостей получили новый совет до выезда"],
-  t_open: ["{s}: restriction lifted", "{s}: ограничение снято"],
-  c_eyebrow: ["Step 3 · City coordinator", "Шаг 3 · Городской координатор"],
-  c_title: ["Neighbouring events, one picture", "Соседние события — одна картина"],
-  c_sub: ["What the same blocks carry when two events overlap.", "Что ложится на одни и те же кварталы, когда события накладываются."],
-  c_events: ["Events on these blocks", "События в этих кварталах"],
-  ev1: ["Build Day · The DOCK", "Build Day · The DOCK"], ev1s: ["doors 12:00 · {n} drivers shared a plan", "двери в 12:00 · {n} водителей поделились планом"],
-  ev2: ["Concert · Mana Wynwood", "Концерт · Mana Wynwood"], ev2s: ["ends 11:30 · ~1,200 guests leave · simulated", "конец в 11:30 · ~1 200 гостей уезжают · симуляция"],
-  c_chart: ["Vehicles on the shared blocks, per 15 minutes", "Машин в общих кварталах за 15 минут"],
-  c_k1: ["Build Day arrivals", "Приезд на Build Day"], c_k2: ["Concert departures", "Разъезд с концерта"],
-  c_peak: ["Overlap peak 11:30–11:45: {n} vehicles", "Пик наложения 11:30–11:45: {n} машин"],
-  c_safety: ["Safety: keep a street clear", "Безопасность: оставить проезд свободным"],
-  c_safety_s: ["Mark a street for emergency services. Guests who planned to park there get a new recommendation before they leave.",
-               "Отметьте улицу для экстренных служб. Гости, которые планировали там парковаться, получат новую рекомендацию ещё до выезда."],
-  c_st: ["street parking · {n} guests planned", "уличная парковка · планировали {n} гостей"],
-  c_re: ["{n} guests re-advised → Lot 245 NW 27th St, 545 WYN", "{n} гостей получили совет → площадка 245 NW 27th St, 545 WYN"],
-  c_readv: ["guests re-advised before departure", "гостей получили совет до выезда"],
-  c_note: ["In the product these restrictions are not typed by hand: the Claude agent finds official notices on government sites with Tavily, and they flow into every guest's plan.",
-           "В продукте ограничения не вводятся вручную: агент Claude находит официальные уведомления на государственных сайтах через Tavily, и они попадают в план каждого гостя."],
-  foot: ["Real: coordinates, streets and walking routes (OpenStreetMap), the 545 WYN posted rates. Simulated: guests' plans, bookings, the concert. An assumption: the comfortable level per entrance. Lot 245 NW 27th St is an address point only, not verified as open parking.",
-         "Реальное: координаты, улицы и пешие маршруты (OpenStreetMap), опубликованные тарифы 545 WYN. Смоделировано: планы гостей, брони, концерт. Допущение: комфортный уровень на въезд. Площадка 245 NW 27th St — только адресная точка, наличие парковки не подтверждено."],
-  closedtag: ["KEPT CLEAR", "БЕЗ ПАРКОВКИ"],
-  concert_l: ["Concert ends 11:30", "Концерт до 11:30"],
-  nomap: ["Map tiles need an internet connection. The story on the right works without them.", "Для карты нужен интернет. История справа работает и без неё."],
+  tagline: "See how guests of nearby events plan to arrive, and spread the flow before a queue forms.",
+  simchip: "Demo · simulated crowd",
+  reset: "↺ Reset",
+  now: "Sat, Dec 12 · 10:40",
+  clock: "80 minutes before doors open",
+  r_guest: "Guest", r_guest_s: "link from the ticket",
+  r_org: "Organizer", r_org_s: "who parks where, when",
+  r_city: "City", r_city_s: "all events together",
+  lg_venue: "Your event: The DOCK",
+  lg_pk: "Parking: drivers planning 11:30–11:45",
+  lg_concert: "Nearby concert lets out (simulated)",
+  lg_walk: "Walking routes (OpenStreetMap)",
+  lg_closed: "Kept clear by the city",
+  g_eyebrow: "Step 1 · Guest",
+  g_title: "Your arrival, before you leave home",
+  g_sub: "Opened from the link in the ticket.",
+  g_ticket: "Your ticket",
+  g_plan: "Your current plan",
+  g_plan_v: "Wynwood Garage · arrive 11:30",
+  g_plan_e: "Wynwood Garage · arrive 11:15",
+  g_plan_o: "545 WYN Garage · arrive 11:35",
+  g_alert_h: "A concert next door ends at 11:30",
+  g_alert: "About 1,200 people leave Mana Wynwood, three blocks away, just as you arrive. {n} other drivers plan the same garage entrance in your 15 minutes.",
+  g_compare: "Compare two ways out of the peak",
+  o_early: "Arrive earlier", o_other: "Other parking",
+  f_walk: "Walk to venue", f_same: "Drivers in your window",
+  f_queue: "Entrance", f_rate: "Rate",
+  rate_wg: "see operator", rate_545: "$3/h, posted",
+  min: "min",
+  lv_g: "calm", lv_a: "busy", lv_r: "queue likely",
+  g_choose: "Choose an option to continue",
+  g_pay: "Go to payment at the operator →",
+  g_saved: "Your choice is saved. The organizer already sees it in the forecast.",
+  g_booked_h: "Booking confirmed",
+  g_booked: "Simulated confirmation. The organizer now counts you as booked, not just planned.",
+  g_city: "City notice: {s} is kept clear for emergency services, 11:00–13:00. Recommendations already avoid it.",
+  next_org: "Next: what the organizer sees →",
+  next_city: "Next: what the city sees →",
+  next_guest: "← Back to the guest",
+  m_demo: "DEMO",
+  m_title: "Handing you over to the parking operator",
+  m_text: "FlowAhead does not take payments. In the product you would pay on the operator's own page, and the operator would send back one thing: the booking is confirmed.",
+  m_note: "In this demo no page is opened and nothing is charged.",
+  m_ok: "Simulate a confirmed booking", m_cancel: "Close",
+  m_window: "Arrival window", m_op: "Operator",
+  op_eyebrow: "Step 2 · Organizer",
+  op_title: "Who is coming where, and when",
+  op_sub: "Drivers of Build Day at The DOCK, by parking and 15-minute window.",
+  k_plan: "drivers shared a plan", k_book: "already booked a space",
+  k_peak: "peak at one entrance in 15 min",
+  key_p: "Planned", key_b: "Booked", key_t: "Comfortable for one entrance (assumption)",
+  comfy: "comfortable",
+  op_warn_h: "Too many plan one entrance",
+  op_warn: "{n} drivers plan Wynwood Garage at 11:30–11:45, right when the concert next door lets out. Comfortable is about {c}.",
+  op_offer: "Offer an alternative to 40 guests",
+  op_offer_s: "“Arrive 15 minutes earlier” or “Park at 545 WYN, 4 minutes on foot”",
+  op_sent: "Offer sent to 40 guests",
+  op_acc: "accepted", op_of: "of",
+  op_split: "{e} arrive earlier · {o} park at 545 WYN · {w} no answer yet",
+  op_done_h: "The expected peak is down {p}%",
+  op_done: "Wynwood Garage, 11:30–11:45: {a} → {b} drivers, back under the comfortable level, before anyone has left home.",
+  t_acc_e: "Guest accepted: arrive 11:15",
+  t_acc_o: "Guest accepted: 545 WYN Garage",
+  t_you: "Your choice reached the organizer",
+  t_book: "Demo: booking marked as confirmed",
+  t_closed: "{s}: kept clear. {n} guests re-advised before departure",
+  t_open: "{s}: restriction lifted",
+  c_eyebrow: "Step 3 · City coordinator",
+  c_title: "Neighbouring events, one picture",
+  c_sub: "What the same blocks carry when two events overlap.",
+  c_events: "Events on these blocks",
+  ev1: "Build Day · The DOCK", ev1s: "doors 12:00 · {n} drivers shared a plan",
+  ev2: "Concert · Mana Wynwood", ev2s: "ends 11:30 · ~1,200 guests leave · simulated",
+  c_chart: "Vehicles on the shared blocks, per 15 minutes",
+  c_k1: "Build Day arrivals", c_k2: "Concert departures",
+  c_peak: "Overlap peak 11:30–11:45: {n} vehicles",
+  c_safety: "Safety: keep a street clear",
+  c_safety_s: "Mark a street for emergency services. Guests who planned to park there get a new recommendation before they leave.",
+  c_st: "street parking · {n} guests planned",
+  c_re: "{n} guests re-advised → Lot 245 NW 27th St, 545 WYN",
+  c_readv: "guests re-advised before departure",
+  c_note: "In the product these restrictions are not typed by hand: the Claude agent finds official notices on government sites with Tavily, and they flow into every guest's plan.",
+  foot: "Real: coordinates, streets and walking routes (OpenStreetMap), the 545 WYN posted rates. Simulated: guests' plans, bookings, the concert. An assumption: the comfortable level per entrance. Lot 245 NW 27th St is an address point only, not verified as open parking.",
+  closedtag: "KEPT CLEAR",
+  concert_l: "Concert ends 11:30",
+  nomap: "Map tiles need an internet connection. The story on the right works without them.",
 };
-let lang = "en";
-const t = (k, v) => { let s = (T[k] || [k, k])[lang === "ru" ? 1 : 0]; if (v) for (const x in v) s = s.replace("{" + x + "}", v[x]); return s; };
+const t = (k, v) => { let s = T[k] || k; if (v) for (const x in v) s = s.replace("{" + x + "}", v[x]); return s; };
 
 /* ---------- model (simulated crowd) ---------- */
 const SLOTS = ["11:00", "11:15", "11:30", "11:45", "12:00"];
 const PEAK = 2;                                   // the 11:30 window
 const PLACES = [
-  { id: "wynwood-garage",  name: ["Wynwood Garage", "Wynwood Garage"], sub: ["321 NW 26th St", "321 NW 26th St"], comfy: 60, kind: "garage" },
-  { id: "545-wyn-garage",  name: ["545 WYN Garage", "545 WYN Garage"], sub: ["545 NW 26th St", "545 NW 26th St"], comfy: 60, kind: "garage" },
-  { id: "lot-245-nw-27th", name: ["Lot", "Площадка"], sub: ["245 NW 27th St", "245 NW 27th St"], comfy: 40, kind: "lot" },
-  { id: "nw-24th-st",      name: ["Street", "Улица"], sub: ["NW 24th St", "NW 24th St"], comfy: 25, kind: "street" },
-  { id: "nw-2nd-ave",      name: ["Street", "Улица"], sub: ["NW 2nd Ave", "NW 2nd Ave"], comfy: 25, kind: "street" },
+  { id: "wynwood-garage",  name: "Wynwood Garage", sub: "321 NW 26th St", comfy: 60, kind: "garage" },
+  { id: "545-wyn-garage",  name: "545 WYN Garage", sub: "545 NW 26th St", comfy: 60, kind: "garage" },
+  { id: "lot-245-nw-27th", name: "Lot", sub: "245 NW 27th St", comfy: 40, kind: "lot" },
+  { id: "nw-24th-st",      name: "Street", sub: "NW 24th St", comfy: 25, kind: "street" },
+  { id: "nw-2nd-ave",      name: "Street", sub: "NW 2nd Ave", comfy: 25, kind: "street" },
 ];
 const BASE = {
   "wynwood-garage":  [22, 41, 86, 58, 19],
@@ -391,7 +379,7 @@ function initMap() {
     mk.concert = L.marker(GEO.places["lot-318-nw-23rd"], { icon: icon('<div class="mk concert"><div class="lbl" id="concertlbl"></div></div>'), zIndexOffset: 500 }).addTo(map);
   for (const p of PLACES) {
     const at = GEO.places[p.id]; if (!at) continue;
-    mk[p.id] = L.marker(at, { icon: icon('<div class="mk pk" id="pk-' + p.id + '">0<div class="lbl">' + p.name[0] + "</div></div>"), zIndexOffset: 700 }).addTo(map);
+    mk[p.id] = L.marker(at, { icon: icon('<div class="mk pk" id="pk-' + p.id + '">0<div class="lbl">' + p.name + "</div></div>"), zIndexOffset: 700 }).addTo(map);
   }
   const fit = () => { map.invalidateSize(); map.fitBounds(L.latLngBounds([GEO.venue.at, ...Object.values(GEO.places)]), { paddingTopLeft: [50, 80], paddingBottomRight: [50, 70] }); };
   fit(); setTimeout(fit, 250); window.addEventListener("resize", () => { clearTimeout(fit.t); fit.t = setTimeout(fit, 150); });
@@ -432,7 +420,7 @@ function paintMap(m) {
     el.firstChild.nodeValue = S.closed[p.id] ? "✕" : String(n);
     el.classList.toggle("hot", lv === "r" && !S.closed[p.id]);
     el.classList.toggle("sel", p.id === sel);
-    el.querySelector(".lbl").innerHTML = p.kind === "street" ? p.sub[0] : (p.kind === "lot" ? p.name[lang === "ru" ? 1 : 0] + " · " + p.sub[0] : p.name[0]);
+    el.querySelector(".lbl").innerHTML = p.kind === "street" ? p.sub : (p.kind === "lot" ? p.name + " · " + p.sub : p.name);
   }
   const cl = document.getElementById("concertlbl"); if (cl) cl.innerHTML = "Mana Wynwood<small>" + t("concert_l") + "</small>";
   for (const id in routeLines) routeLines[id].setStyle(id === sel ? { opacity: 0.95, weight: 5, dashArray: null, color: "#4c9dff" } : { opacity: 0.35, weight: 3, dashArray: "2 7", color: "#4c9dff" });
@@ -456,9 +444,7 @@ function toast(text, kind) {
   while ($("toasts").children.length > 5) $("toasts").firstChild.remove();
 }
 function chrome() {
-  document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
-  $("langbtn").textContent = lang === "en" ? "RU" : "EN";
   $("steps").innerHTML = [["guest", "r_guest"], ["org", "r_org"], ["city", "r_city"]].map(([r, k], i) =>
     '<button class="step' + (S.role === r ? " on" : "") + '" data-act="role" data-v="' + r + '"><b>' + (i + 1) + "</b><span>" + t(k) + "<small>" + t(k + "_s") + "</small></span></button>").join("");
   const anyClosed = Object.values(S.closed).some(Boolean);
@@ -500,7 +486,7 @@ function guestPanel(m) {
     '<div class="foot">' + t("foot") + "</div>";
 }
 function orgPanel() {
-  const rows = PLACES.map(p => '<div class="prow"><div class="pname">' + p.name[lang === "ru" ? 1 : 0] + "<small>" + p.sub[0] + '</small></div><div class="bars">' +
+  const rows = PLACES.map(p => '<div class="prow"><div class="pname">' + p.name + "<small>" + p.sub + '</small></div><div class="bars">' +
     SLOTS.map((_, i) => '<div class="bar" id="bar-' + p.id + "-" + i + '"><div class="p"></div><div class="b"></div><div class="v"></div></div>').join("") +
     '<div class="thr" style="bottom:' + (p.comfy / 90 * 100) + '%" data-l="' + p.comfy + '"></div></div></div>').join("");
   return '<div class="eyebrow">' + t("op_eyebrow") + "</div><h1>" + t("op_title") + '</h1><p class="sub">' + t("op_sub") + "</p>" +
@@ -572,7 +558,7 @@ function tween(el, to) {
 let shown = "";
 function render(force) {
   const m = model(); chrome();
-  const key = S.role + lang;
+  const key = S.role;
   if (S.role === "guest") $("panel").innerHTML = guestPanel(m);
   else if (S.role === "city") { $("panel").innerHTML = cityPanel(m); requestAnimationFrame(() => paintCity(m)); }
   else { if (force || shown !== key) { $("panel").innerHTML = orgPanel(); requestAnimationFrame(() => requestAnimationFrame(() => paintOrg(model()))); } else paintOrg(m); }
@@ -604,7 +590,6 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("[data-act]"); if (!el) { if (ev.target.id === "modal") $("modal").classList.remove("on"); return; }
   const a = el.dataset.act, v = el.dataset.v;
   if (a === "role") { S.role = v; render(); }
-  else if (a === "lang") { lang = lang === "en" ? "ru" : "en"; for (const id in closedMarks) { closedMarks[id].remove(); delete closedMarks[id]; } render(true); }
   else if (a === "reset") { if (timer) clearInterval(timer); timer = null; S = fresh(); for (const id in closedMarks) { closedMarks[id].remove(); delete closedMarks[id]; } $("modal").classList.remove("on"); render(true); }
   else if (a === "choose") { if (S.booked) return; const first = S.choice !== v; S.choice = v; render(); if (first) toast(t("t_you"), "info"); }
   else if (a === "pay") { if (S.choice) openPay(); }

@@ -18,8 +18,6 @@ import urllib.request
 
 import streamlit as st
 
-from i18n import t
-
 # Where the trip starts. `label` is the chip, `address` goes into the field and to the agent.
 ORIGINS: list[dict] = [
     {"label": "Brickell", "address": "Brickell City Centre, 701 S Miami Ave, Miami, FL", "lat": 25.767392, "lon": -80.192912},
@@ -47,26 +45,6 @@ HARD_ROCK = (25.957903, -80.238850)      # Hard Rock Stadium, 347 Don Shula Dr (
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 SOUTH_FLORIDA = "-80.90,26.60,-79.90,25.10"     # results inside this box come first; others are still allowed
 ORIGIN_COLOR = [0, 122, 255]
-
-RU = {
-    "From": "Откуда", "To": "Куда",
-    "Address or neighborhood": "Адрес или район",
-    "Event or address": "Событие или адрес",
-    "Ready-made addresses": "Готовые адреса",
-    "Ready-made venues": "Готовые площадки",
-    "Found on the map": "Найдено на карте",
-    "{:.1f} km to the venue in a straight line": "{:.1f} км до площадки по прямой",
-    "Not found on the map. Claude will still use the address as written.":
-        "На карте не найдено. Claude всё равно учтёт адрес как написано.",
-    "Addresses are looked up in OpenStreetMap (Nominatim).": "Адреса ищутся в OpenStreetMap (Nominatim).",
-    "Drive there:": "Маршрут на машине:",
-    "Your start": "Ваш старт", "start": "старт",
-}
-
-
-def tr(text: str) -> str:
-    """Strings of this module in the interface language."""
-    return RU.get(text, t(text)) if st.session_state.get("lang") == "ru" else t(text)
 
 
 def apply_style() -> None:
@@ -161,7 +139,6 @@ button[data-variant="pills"][data-selected="true"] p {color: #fff !important; fo
 .fa-tile .v {font-weight: 700; font-size: 1.45rem; line-height: 1.25; overflow-wrap: anywhere; letter-spacing: -.01em;}
 .fa-tile.wide {grid-column: span 2;} .fa-tile.wide .v {font-size: 1.05rem; font-weight: 600;}
 .fa-legend {display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8rem; opacity: .85;}
-.st-key-lang {display: flex; align-items: flex-end;}
 .fa-legend span {display: inline-flex; align-items: center; gap: 6px;}
 .fa-legend a {color: ACCENT; text-decoration: none; font-weight: 500;}
 .fa-dot {display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px;}
@@ -246,11 +223,11 @@ def found_line(text: str, spot: dict | None, venue: tuple[float, float] | None) 
     if not spot:
         st.markdown(
             f'<div class="fa-found miss"><i></i><div>'
-            f'{html.escape(tr("Not found on the map. Claude will still use the address as written."))}</div></div>',
+            f'{html.escape("Not found on the map. Claude will still use the address as written.")}</div></div>',
             unsafe_allow_html=True,
         )
         return
-    far = (tr("{:.1f} km to the venue in a straight line").format(distance_km((spot["lat"], spot["lon"]), venue))
+    far = ("{:.1f} km to the venue in a straight line".format(distance_km((spot["lat"], spot["lon"]), venue))
            if venue else "")
     st.markdown(
         f'<div class="fa-found"><i></i><div>{html.escape(" ".join(spot["name"].split())[:110])}'

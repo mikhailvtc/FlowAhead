@@ -23,7 +23,6 @@ import mapview  # noqa: E402
 import official  # noqa: E402
 import planner  # noqa: E402
 import ui  # noqa: E402
-from i18n import lang, language_note, language_switch, t  # noqa: E402
 from safetext import flat, link_url, md, soft  # noqa: E402
 
 GOALS = [
@@ -57,31 +56,6 @@ SCENARIOS = {
         "center": (25.9580, -80.2389),   # approximate stadium centre
     },
 }
-
-# Strings that exist only on the phone screen. Everything else goes through i18n.t().
-RU = {
-    "Build Day · The DOCK": "Build Day · The DOCK",
-    "Dolphins · Hard Rock": "Dolphins · Hard Rock",
-    "Arrive": "Приезд", "Leave": "Отъезд", "At the lot by": "На парковке к",
-    "Best parking for your stay": "Лучшая парковка на ваше время",
-    "walk": "пешком", "min": "мин", "declared cars": "заявленных машин",
-    "Trip details": "Детали поездки", "Parking options": "Варианты парковки",
-    "Shared board": "Общее табло", "Timeline": "По шагам", "Risks": "Что может пойти не так",
-    "Agent steps": "Шаги агента", "Sources": "Источники", "Official notices": "Официальные уведомления",
-    "Share my trip on the board (anonymous)": "Добавить мою поездку на табло (анонимно)",
-    "does not fit your vehicle": "не подходит по высоте", "price unknown": "цена неизвестна",
-    "Approximate map position: the OpenStreetMap file is not loaded.":
-        "Положение на карте приблизительное: файл OpenStreetMap не загружен.",
-    "recommended": "рекомендуем", "cars": "машин",
-    "Road load near the venue (estimate)": "Нагрузка на дороги у площадки (оценка)",
-    "Swipe the strip sideways.": "Ленту можно листать вбок.",
-    "Leave by": "Выехать до", "Arrive by": "Приехать к", "Travel time": "В пути",
-}
-
-
-def tt(text: str) -> str:
-    return RU.get(text, t(text)) if lang() == "ru" else t(text)
-
 
 def esc(value) -> str:
     return html.escape(flat(value))
@@ -157,10 +131,10 @@ def deck(sc: dict, rows: list[dict], best_label: str, arrive: str) -> tuple[pdk.
         p = r["place"]
         best = r["label"] == best_label
         if best and p["kind"] != "street" and buildday.route(p["id"]):
-            route = mapview.route_layers(p["id"], esc(t("Walking route to the venue")), esc(
-                t("{} → {}: {} m on foot (OpenStreetMap routing)").format(
+            route = mapview.route_layers(p["id"], esc("Walking route to the venue"), esc(
+                "{} → {}: {} m on foot (OpenStreetMap routing)".format(
                     p.get("short") or p["label"], buildday.VENUE_NAME, buildday.route(p["id"])["meters"])))
-        item = {"name": esc(t(p["label"])), "info": esc(card_meta(r, arrive, plain=True))}
+        item = {"name": esc(p["label"]), "info": esc(card_meta(r, arrive, plain=True))}
         if p["kind"] == "street":
             color = BEST_COLOR if best else MAP_COLORS["street"]
             paths += [{**item, "path": path, "color": color} for path in buildday.street_paths(p["id"])]
@@ -192,27 +166,27 @@ def card_meta(r: dict, arrive: str, plain: bool = False) -> str:
     """Walk, declared demand and height for one parking option, on one or two short lines."""
     walk, f = r["walk"], r["forecast"]
     parts = [
-        f"🚶 {walk['minutes']} {tt('min')} · {walk['meters']} m" if walk["minutes"] else f"🚶 {t(buildday.UNKNOWN)}",
-        f"🚗 {f['at_arrival']} {tt('declared cars')} · {arrive}",
+        f"🚶 {walk['minutes']} min · {walk['meters']} m" if walk["minutes"] else f"🚶 {buildday.UNKNOWN}",
+        f"🚗 {f['at_arrival']} declared cars · {arrive}",
     ]
     if plain:
         return f"{buildday.money(r['cost']['usd'], r['cost'].get('usd_high'))} · " + " · ".join(parts)
     line = " &nbsp;·&nbsp; ".join(html.escape(x) for x in parts)
     if r["fits"] is False:
-        line += f'<br/><span class="fa-bad">⛔ {html.escape(tt("does not fit your vehicle"))}</span>'
+        line += f'<br/><span class="fa-bad">⛔ {html.escape("does not fit your vehicle")}</span>'
     return line
 
 
 def parking_card(r: dict, arrive: str, best: bool = False) -> str:
     p = r["place"]
     usd = r["cost"]["usd"]
-    price = buildday.money(usd, r["cost"].get("usd_high")) if usd is not None else tt("price unknown")
-    tag = f'<div class="fa-tag">★ {html.escape(tt("recommended"))}</div>' if best else ""
+    price = buildday.money(usd, r["cost"].get("usd_high")) if usd is not None else "price unknown"
+    tag = f'<div class="fa-tag">★ {html.escape("recommended")}</div>' if best else ""
     src = link_url(p.get("source_url"))
-    link = f'<br/><a href="{html.escape(src)}" target="_blank" rel="noopener">{html.escape(t("source"))} ↗</a>' if src else ""
+    link = f'<br/><a href="{html.escape(src)}" target="_blank" rel="noopener">{html.escape("source")} ↗</a>' if src else ""
     return (
         f'<div class="fa-card{" best" if best else ""}">{tag}<div class="fa-row">'
-        f'<div class="fa-name">{KIND_ICONS[p["kind"]]} {esc(t(p["label"]))}</div>'
+        f'<div class="fa-name">{KIND_ICONS[p["kind"]]} {esc(p["label"])}</div>'
         f'<div class="fa-price">{html.escape(price)}</div></div>'
         f'<div class="fa-meta">{card_meta(r, arrive)}{link}</div></div>'
     )
@@ -234,10 +208,10 @@ def render_step(step: planner.Step) -> None:
 def render_plan(run: planner.Run) -> None:
     plan = run.plan
     if run.fake:
-        st.warning(t("Demo stub is on (USE_FAKE_CLAUDE=1): placeholder data, no live calls were made."))
+        st.warning("Demo stub is on (USE_FAKE_CLAUDE=1): placeholder data, no live calls were made.")
     tiles = [
-        (tt("Leave by"), plan["leave_by"], ""), (tt("Arrive by"), plan["arrive_by"], ""),
-        (tt("Travel time"), plan["travel_time_estimate"], ""), (t("Parking"), plan["parking"]["recommendation"], " wide"),
+        ("Leave by", plan["leave_by"], ""), ("Arrive by", plan["arrive_by"], ""),
+        ("Travel time", plan["travel_time_estimate"], ""), ("Parking", plan["parking"]["recommendation"], " wide"),
     ]
     st.markdown(
         '<div class="fa-grid">' + "".join(
@@ -248,46 +222,46 @@ def render_plan(run: planner.Run) -> None:
     )
     st.success(md(plan["headline"]))
     if plan["congestion_by_hour"]:
-        st.markdown(f"**{tt('Road load near the venue (estimate)')}**")
+        st.markdown("**Road load near the venue (estimate)**")
         st.markdown(
             '<div class="fa-strip">' + "".join(
-                f'<div>{esc(h["hour"])}<b style="background:{LEVEL_COLORS[h["level"]]}">{t(LEVEL_NAMES[h["level"]])}</b></div>'
+                f'<div>{esc(h["hour"])}<b style="background:{LEVEL_COLORS[h["level"]]}">{LEVEL_NAMES[h["level"]]}</b></div>'
                 for h in plan["congestion_by_hour"]
             ) + "</div>",
             unsafe_allow_html=True,
         )
-        estimate = t("Claude's estimate from event size, timing and the sources below. "
+        estimate = ("Claude's estimate from event size, timing and the sources below. "
                      "It is not measured traffic. Hover a block to see the reasoning.")
-        st.caption(tt("Swipe the strip sideways.") + " " + estimate.rsplit(". ", 1)[0] + ".")   # no hover on a phone
-    st.markdown(f"**{t('Route advice')}**\n\n{md(plan['route_advice'])}")
-    st.markdown(f"**{t('Parking details')}**\n\n{md(plan['parking']['details'])}")
-    with st.expander(f"🕐 {tt('Timeline')} ({len(plan['timeline'])})", expanded=True):
+        st.caption("Swipe the strip sideways." + " " + estimate.rsplit(". ", 1)[0] + ".")   # no hover on a phone
+    st.markdown(f"**Route advice**\n\n{md(plan['route_advice'])}")
+    st.markdown(f"**Parking details**\n\n{md(plan['parking']['details'])}")
+    with st.expander(f"🕐 Timeline ({len(plan['timeline'])})", expanded=True):
         for item in plan["timeline"]:
             st.markdown(f"{'🚗' if item['kind'] == 'you' else '🏟️'} **{md(item['time'])}** {md(item['what'])}")
-    with st.expander(f"⚠️ {tt('Risks')} ({len(plan['risks'])})"):
+    with st.expander(f"⚠️ Risks ({len(plan['risks'])})"):
         for r in plan["risks"]:
-            link = f" [{t('source')}]({link_url(r['source_url'])})" if r["source_url"] else ""
+            link = f" [source]({link_url(r['source_url'])})" if r["source_url"] else ""
             st.markdown(f"{SEVERITY_ICONS[r['severity']]} **{md(r['title'])}**: {md(r['detail'])}{link}")
         for e in plan["other_events"]:
-            link = f" [{t('source')}]({link_url(e['source_url'])})" if e["source_url"] else ""
+            link = f" [source]({link_url(e['source_url'])})" if e["source_url"] else ""
             st.markdown(f"🟣 **{md(e['name'])}** ({md(e['when'])}, {md(e['where'])}): {md(e['impact'])}{link}")
     notices = plan.get("official_notices") or []
     if notices:
-        with st.expander(f"🏛️ {tt('Official notices')} ({len(notices)})"):
+        with st.expander(f"🏛️ Official notices ({len(notices)})"):
             shown = [{**n, **{k: md(n.get(k)) for k in ("agency", "title", "when", "where", "impact")},
                       "source_url": link_url(n.get("source_url"))} for n in notices]
             for line in official.notice_lines(shown):
                 st.markdown(line)
-    with st.expander(f"🔗 {tt('Sources')} ({len(plan['sources'])})"):
+    with st.expander(f"🔗 Sources ({len(plan['sources'])})"):
         for i, s in enumerate(plan["sources"], 1):
-            badge = t(" 🏛️ official") if official.is_official(s["url"]) else ""
+            badge = " 🏛️ official" if official.is_official(s["url"]) else ""
             st.markdown(f"{i}. [{md(s['title'])}]({link_url(s['url'])}){badge}: {md(s['used_for'])}")
         for a in plan["assumptions"]:
             st.markdown(f"- {md(a)}")
-    with st.expander(f"🤖 {tt('Agent steps')} ({len(run.steps)})"):
+    with st.expander(f"🤖 Agent steps ({len(run.steps)})"):
         for step in run.steps:
             render_step(step)
-    st.download_button(t("Download plan (Markdown)"), planner.plan_to_markdown(plan),
+    st.download_button("Download plan (Markdown)", planner.plan_to_markdown(plan),
                        file_name="flowahead-arrival-plan.md", mime="text/markdown")
 
 
@@ -299,9 +273,8 @@ sheet = st.container(key="sheet")
 
 with sheet:
     st.markdown('<div class="fa-handle"></div>', unsafe_allow_html=True)
-    language_switch()       # first, so every label below is already in the chosen language
     scenario_id = st.segmented_control(
-        "Example", list(SCENARIOS), format_func=lambda k: tt(SCENARIOS[k]["label"]), default="buildday",
+        "Example", list(SCENARIOS), format_func=lambda k: SCENARIOS[k]["label"], default="buildday",
         key="m_scenario", on_change=forget_plan, label_visibility="collapsed",
     ) or "buildday"
     sc = SCENARIOS[scenario_id]
@@ -311,34 +284,32 @@ with sheet:
     with st.container(key="times"):
         if sc["parking"]:
             x, y = st.columns(2)
-            arrive = x.time_input(tt("Arrive"), value=sc["arrive"], step=900, key="m_arrive")
-            leave = y.time_input(tt("Leave"), value=time(18, 0), step=900, key="m_leave")
+            arrive = x.time_input("Arrive", value=sc["arrive"], step=900, key="m_arrive")
+            leave = y.time_input("Leave", value=time(18, 0), step=900, key="m_leave")
         else:
-            arrive, leave = st.time_input(tt("At the lot by"), value=sc["arrive"], step=900, key="m_lot_by"), None
+            arrive, leave = st.time_input("At the lot by", value=sc["arrive"], step=900, key="m_lot_by"), None
     arrive_s = arrive.strftime("%H:%M")
     leave_s = leave.strftime("%H:%M") if leave else ""
 
     best_slot = st.container()          # the recommendation, filled once the details below are read
-    go = st.button(t("Plan my arrival"), type="primary", key="m_go", disabled=bool(missing) and not fake_mode)
+    go = st.button("Plan my arrival", type="primary", key="m_go", disabled=bool(missing) and not fake_mode)
     if missing and not fake_mode:
-        st.error(t("Missing in .env: {}. For an offline demo set USE_FAKE_CLAUDE=1.").format(", ".join(missing)))
+        st.error("Missing in .env: {}. For an offline demo set USE_FAKE_CLAUDE=1.".format(", ".join(missing)))
     result_slot = st.container()        # agent progress and the plan appear right under the button
 
-    with st.expander(f"⚙️ {tt('Trip details')}"):
-        event = st.text_input(t("Event"), value=sc["event"], max_chars=300, key=f"m_event_{scenario_id}")
-        origin = ui.address_field(ui.tr("From"), f"m_origin_{scenario_id}", ui.ORIGINS, sc["origin"],
-                                  ui.tr("Ready-made addresses"), placeholder=ui.tr("Address or neighborhood"))
-        goal = st.selectbox(t("What matters most?"), GOALS, format_func=t, key="m_goal")
+    with st.expander("⚙️ Trip details"):
+        event = st.text_input("Event", value=sc["event"], max_chars=300, key=f"m_event_{scenario_id}")
+        origin = ui.address_field("From", f"m_origin_{scenario_id}", ui.ORIGINS, sc["origin"],
+                                  "Ready-made addresses", placeholder="Address or neighborhood")
+        goal = st.selectbox("What matters most?", GOALS, key="m_goal")
         vehicle_ft = (
-            st.number_input(t("Vehicle height, ft"), min_value=4.0, max_value=14.0, value=6.0, step=0.5, key="m_ft")
+            st.number_input("Vehicle height, ft", min_value=4.0, max_value=14.0, value=6.0, step=0.5, key="m_ft")
             if sc["parking"] else 6.0
         )
-        approach = st.selectbox(t("Approach to the venue"), [crowd.UNDECIDED, *sc["approaches"]], format_func=t,
-                                key=f"m_approach_{scenario_id}")
-        lot = st.selectbox(t("Parking"),[crowd.UNDECIDED, *sc["lots"]], format_func=t,
-                           key=f"m_lot_{scenario_id}")
-        share = st.checkbox(tt("Share my trip on the board (anonymous)"), value=False, key="m_share")
-        demo_on = st.toggle(t("Include simulated demo trips"), value=True, key="m_demo")
+        approach = st.selectbox("Approach to the venue", [crowd.UNDECIDED, *sc["approaches"]], key=f"m_approach_{scenario_id}")
+        lot = st.selectbox("Parking", [crowd.UNDECIDED, *sc["lots"]], key=f"m_lot_{scenario_id}")
+        share = st.checkbox("Share my trip on the board (anonymous)", value=False, key="m_share")
+        demo_on = st.toggle("Include simulated demo trips", value=True, key="m_demo")
 
     same_event = crowd.event_key(event) == crowd.event_key(sc["event"])
     if go and share and approach != crowd.UNDECIDED and lot != crowd.UNDECIDED:
@@ -346,14 +317,14 @@ with sheet:
             crowd.add_trip(event, approach, lot, arrive_s, 1, leave=leave_s,     # one declared trip is one car
                            approaches=sc["approaches"], lots=sc["lots"])
         except ValueError as exc:
-            st.warning(t(str(exc)))
+            st.warning(str(exc))
     trips = crowd.real_trips(event) + (sc["demo"]() if demo_on and same_event else [])
     board = crowd.counts(trips, sc["approaches"], sc["lots"])
 
     rows, best_label, parking_facts = [], "", ""
     if sc["parking"]:
         if leave <= arrive:
-            st.warning(t("The departure time must be later than the arrival time."))
+            st.warning("The departure time must be later than the arrival time.")
         rows = buildday.options(arrive_s, leave_s, float(vehicle_ft), trips)
         best = buildday.advice(rows, lot)["best"]
         best_label = best["label"] if best else ""
@@ -362,7 +333,7 @@ with sheet:
             if best:
                 st.markdown(parking_card(best, arrive_s, best=True), unsafe_allow_html=True)
             else:
-                st.warning(t("No option fits this vehicle height."))
+                st.warning("No option fits this vehicle height.")
 
     with result_slot:
         if go:
@@ -374,15 +345,15 @@ with sheet:
             )
             context = "\n".join(x for x in (mine, crowd.summary_for_agent(board), parking_facts) if x)
             failure = ""
-            with st.status(t("Claude is researching live sources…"), expanded=True) as status:
+            with st.status("Claude is researching live sources…", expanded=True) as status:
                 try:
                     st.session_state["m_run"] = planner.plan_arrival(
-                        event=event, origin=origin, goal=goal + language_note(),
+                        event=event, origin=origin, goal=goal,
                         on_step=render_step, crowd=context,
                     )
                     status.update(state="complete", expanded=False)
                 except planner.PlannerError as exc:
-                    status.update(label=t("Could not build the plan"), state="error", expanded=False)
+                    status.update(label="Could not build the plan", state="error", expanded=False)
                     failure = str(exc)
             if failure:
                 st.error(failure)
@@ -390,24 +361,24 @@ with sheet:
             render_plan(st.session_state["m_run"])
 
     if rows:
-        st.markdown(f"#### {tt('Parking options')}")
+        st.markdown("#### Parking options")
         st.markdown("".join(parking_card(r, arrive_s, best=r["label"] == best_label) for r in rows),
                     unsafe_allow_html=True)
-        st.caption(t("Lot capacity is not published, so the board shows declared cars, not free spaces."))
+        st.caption("Lot capacity is not published, so the board shows declared cars, not free spaces.")
 
-    with st.expander(f"👥 {tt('Shared board')} · {board['cars']} {tt('cars')}"):
+    with st.expander(f"👥 Shared board · {board['cars']} cars"):
         if not board["cars"]:
-            st.info(t("Nobody has declared a trip to this event yet. Be the first: choose an approach and parking above."))
+            st.info("Nobody has declared a trip to this event yet. Be the first: choose an approach and parking above.")
         else:
             top = max(board["by_lot"].values()) or 1
             st.markdown("".join(
-                f'<div class="fa-bar"><div style="flex:0 0 48%">{esc(t(name))}</div><div style="flex:1">'
+                f'<div class="fa-bar"><div style="flex:0 0 48%">{esc(name)}</div><div style="flex:1">'
                 f'<i style="width:{max(4, 100 * n / top):.0f}%;background:{LEVEL_COLORS[min(5, 1 + int(4 * n / top))]}"></i>'
                 f'</div><div style="flex:0 0 32px;text-align:right">{n}</div></div>'
                 for name, n in sorted(board["by_lot"].items(), key=lambda kv: -kv[1])
             ), unsafe_allow_html=True)
-            st.caption(f"{board['cars']} {tt('cars')}. "
-                       + t("Lot capacity is not published, so the board shows declared cars, not free spaces."))
+            st.caption(f"{board['cars']} cars. "
+                       + "Lot capacity is not published, so the board shows declared cars, not free spaces.")
 
 with map_box:
     st.markdown(f'<div class="fa-pill">🚦 FlowAhead<small>{esc(sc["sub"])}</small></div>', unsafe_allow_html=True)
@@ -415,4 +386,4 @@ with map_box:
     st.pydeck_chart(chart, height=330)
     if sc["parking"] and not real_geo:
         with sheet:
-            st.caption(tt("Approximate map position: the OpenStreetMap file is not loaded."))
+            st.caption("Approximate map position: the OpenStreetMap file is not loaded.")
