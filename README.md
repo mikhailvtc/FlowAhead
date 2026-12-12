@@ -9,7 +9,11 @@ Track: **Ready for Anything** (road closures and city-wide information).
 
 ## Demo and links
 
-[![FlowAhead demo video: 55 seconds, with voice-over](docs/demo-poster.jpg)](docs/FlowAhead-demo.mp4)
+**Live demo: <https://mikhailvtc.github.io/FlowAhead/>** opens in the browser, no install and no keys.
+It is the demo story: one scenario seen by a guest, an organizer and a city coordinator on the real map
+of Wynwood. The crowd in it is simulated, and the page says so.
+
+[![FlowAhead demo video: 55 seconds, with voice-over](docs/demo-poster.jpg)](https://mikhailvtc.github.io/FlowAhead/docs/FlowAhead-demo.mp4)
 
 | What | Where |
 |---|---|
