@@ -423,8 +423,19 @@ def run_tool(tv: TavilyClient, name: str, args: dict, seen_urls: set[str], emit:
             {"url": p.get("url", ""), "content": (p.get("raw_content") or "")[:PAGE_CHARS]}
             for p in data.get("results", [])
         ]
+        failed = [f.get("url", "") for f in data.get("failed_results", []) if f.get("url")]
+        if failed:      # PDFs and script-heavy pages often need the deeper reader: retry once
+            try:
+                again = tv.extract(**{**kwargs, "urls": failed[:2], "extract_depth": "advanced", "timeout": 20})
+            except Exception:
+                again = {}
+            recovered = [
+                {"url": p.get("url", ""), "content": (p.get("raw_content") or "")[:PAGE_CHARS]}
+                for p in again.get("results", []) if p.get("raw_content")
+            ]
+            pages += recovered
+            failed = [u for u in failed if u not in {p["url"] for p in recovered}]
         seen_urls.update(p["url"] for p in pages)
-        failed = [f.get("url", "") for f in data.get("failed_results", [])]
         if failed:
             emit("error", "Could not read: " + ", ".join(failed))
         return UNTRUSTED + json.dumps({"pages": pages, "failed": failed}, ensure_ascii=False)

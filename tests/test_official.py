@@ -16,8 +16,9 @@ WEAK = "https://www.fdot.gov/weak"
 class StubTavily:
     """Returns `results` for every search, or only for the search over `only_for` domains."""
 
-    def __init__(self, results=None, fail=False, only_for=None):
+    def __init__(self, results=None, fail=False, only_for=None, pages=None, fail_extract=False):
         self.results, self.fail, self.only_for, self.calls = results or [], fail, only_for, []
+        self.pages, self.fail_extract, self.extracted = pages or {}, fail_extract, []
 
     def search(self, **kwargs):
         self.calls.append(kwargs)
@@ -26,6 +27,12 @@ class StubTavily:
         if self.only_for and kwargs["include_domains"] != self.only_for:
             return {"results": []}
         return {"results": self.results}
+
+    def extract(self, **kwargs):
+        self.extracted.append(kwargs["urls"])
+        if self.fail_extract:
+            raise RuntimeError("boom")
+        return {"results": [{"url": u, "raw_content": self.pages[u]} for u in kwargs["urls"] if u in self.pages]}
 
 
 def collect():
@@ -70,6 +77,34 @@ def test_scan_filters_dedups_and_marks_untrusted():
     assert len(tv.calls) == len(official.SCANS)
     assert all(c["include_domains"] for c in tv.calls)
     assert [k for k, _ in steps].count("search") == len(official.SCANS)
+
+
+PDF = "https://floridasturnpike.com/wp-content/uploads/advisory.pdf"
+THIN_RESULTS = [
+    {"url": PDF, "title": "Travel advisory", "content": "short snippet", "score": 0.6},
+    {"url": FED, "title": "Security Zone", "content": "also short", "score": 0.6},
+]
+
+
+def test_scan_reads_thin_pages_of_local_agencies():
+    tv = StubTavily(THIN_RESULTS, only_for=list(official.LOCAL),
+                    pages={PDF: "Northbound Turnpike closed 3 p.m. to 7 p.m. " * 100})
+    seen, (steps, emit) = set(), collect()
+    block = official.scan(tv, seen, emit)
+
+    assert tv.extracted == [[PDF]]                  # the federal page is left as a snippet
+    assert "Northbound Turnpike closed 3 p.m." in block and "short snippet" not in block
+    assert ("read", PDF) in steps
+    assert len(block) < official.PAGE_CHARS + 1500  # the page text is cut
+
+
+def test_scan_keeps_snippet_when_page_cannot_be_read():
+    tv = StubTavily(THIN_RESULTS, only_for=list(official.LOCAL), fail_extract=True)
+    seen, (steps, emit) = set(), collect()
+    block = official.scan(tv, seen, emit)
+
+    assert "short snippet" in block and seen == {PDF, FED}
+    assert any(kind == "error" for kind, _ in steps)
 
 
 def test_scan_never_raises():

@@ -95,3 +95,26 @@ def test_offline_stub_returns_a_complete_plan(monkeypatch):
 def test_empty_input_is_refused_before_any_call():
     with pytest.raises(planner.PlannerError):
         planner.plan_arrival("  ", "Sunny Isles", "Car", 2, "On time")
+
+
+class StubExtract:
+    """First read fails for the PDF; the in-depth retry succeeds."""
+
+    def __init__(self):
+        self.calls = []
+
+    def extract(self, **kwargs):
+        self.calls.append(kwargs)
+        if kwargs.get("extract_depth") == "advanced":
+            return {"results": [{"url": u, "raw_content": "Turnpike closed 3 PM to 7 PM"} for u in kwargs["urls"]]}
+        return {"results": [], "failed_results": [{"url": u, "error": "unreadable"} for u in kwargs["urls"]]}
+
+
+def test_extract_retries_failed_pages_in_depth():
+    tv, seen, steps = StubExtract(), set(), []
+    pdf = "https://floridasturnpike.com/advisory.pdf"
+    out = planner.run_tool(tv, "tavily_extract", {"urls": [pdf], "query": "closures"}, seen, lambda k, t: steps.append(k))
+    assert len(tv.calls) == 2 and tv.calls[1]["extract_depth"] == "advanced"
+    assert "Turnpike closed 3 PM to 7 PM" in out
+    assert pdf in seen and "error" not in steps
+    assert out.startswith(planner.UNTRUSTED)
