@@ -52,6 +52,22 @@ def test_is_official():
     assert not official.is_official(None)
 
 
+def test_is_official_rejects_urls_a_browser_reads_differently():
+    assert not official.is_official("https://evil.com\\@miamidade.gov/x")    # browser opens evil.com
+    assert not official.is_official("https://user@miamidade.gov/x")          # userinfo is never needed
+    assert not official.is_official("https://miamidade.gov@evil.com/x")
+    assert not official.is_official("https://miami dade.gov/x")
+    assert not official.is_official("https://evil.com/\t@miamidade.gov")
+    assert official.is_official("https://www.miamidade.gov:443/g20?a=b@c")   # "@" in the query is fine
+
+
+def test_clean_notices_drops_a_disguised_url_even_if_a_tool_returned_it():
+    fake = "https://evil.com\\@miamidade.gov/x"
+    notice = {"agency": "Miami-Dade County", "title": "Closure", "kind": "closure", "when": "Dec 14",
+              "where": "Doral", "impact": "Avoid.", "source_url": fake}
+    assert official.clean_notices([notice], {fake}) == []
+
+
 def test_agency_of():
     assert official.agency_of(GOV) == "Miami-Dade County"
     assert official.agency_of("https://www.weather.gov/mfl") == "weather.gov"

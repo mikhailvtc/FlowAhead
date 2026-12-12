@@ -103,6 +103,10 @@ NOTICES_SCHEMA = {
 def _host(url) -> str:
     if not isinstance(url, str) or not url.startswith(("http://", "https://")):
         return ""
+    # A browser reads "\" as "/" and ignores everything before "@", so https://evil.com\@miamidade.gov
+    # opens evil.com while urlparse reports miamidade.gov. No real agency page needs either.
+    if "\\" in url or any(c.isspace() for c in url) or "@" in urlparse(url).netloc:
+        return ""
     host = (urlparse(url).hostname or "").lower()
     return host[4:] if host.startswith("www.") else host
 
