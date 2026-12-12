@@ -55,6 +55,21 @@ Rules:
 - Keep the plan compact: every text field under 45 words, 8-12 hourly congestion entries covering
   arrival through departure, at most 10 timeline rows, 5 risks and 8 sources."""
 
+# Starting points for the model's own searches, from the team's source list. Hints, not limits.
+# Appended after SYSTEM.format(), so this text is never formatted.
+SOURCE_HINTS = """
+
+Where to look first (ideas for include_domains, not limits):
+- Doors, start times, schedule changes, parking rules and prices: the venue and ticketing sites, e.g.
+  hardrockstadium.com, kaseyacenter.com, events.miamibeachfl.gov, ticketmaster.com, Luma (lu.ma).
+- Closures by hour and direction, ramp and bridge works: miamidade.gov, fdotmiamidade.com, go-ggi.com
+  (Golden Glades Interchange). Transit and shuttle changes: Miami-Dade Transit rider alerts on miamidade.gov.
+- Venue and ticketing sites are fine for schedules and parking rules. Only a government page can back an
+  item in `official_notices`; a closure found on any other site goes into `risks` with its URL.
+- Parking: if a source gives only a lot's capacity, report it as capacity. The number of free spaces
+  stays unknown unless a source publishes availability: say so, never estimate it.
+- If a page backs the parking recommendation, put its URL in `parking.source_url`."""
+
 TOOLS = [
     {
         "name": "tavily_search",
@@ -129,8 +144,9 @@ TOOLS = [
                 "parking": {
                     "type": "object",
                     "properties": {
-                        "recommendation": {"type": "string", "description": "Short: which lot or drop-off."},
-                        "details": {"type": "string"},
+                        "recommendation": {"type": "string", "description": "Which lot or drop-off, under 12 words."},
+                        "details": {"type": "string", "description": "Why this lot or drop-off, with rules and price."},
+                        "source_url": {"type": "string", "description": "Optional: the page that backs it."},
                     },
                     "required": ["recommendation", "details"],
                 },
@@ -327,8 +343,11 @@ def clean_attendance(raw, url_ok: Callable[[object], str]) -> dict:
     return {"people": people, "basis": basis, "note": _text(raw.get("note"), 300), "source_url": source_url}
 
 
-def clean_plan(raw, seen_urls: set[str]) -> dict:
-    """Normalise the model's plan and drop any URL that did not come from a tool result."""
+def clean_plan(raw, seen_urls: set[str], checked: dict | None = None) -> dict:
+    """Normalise the model's plan and drop any URL that did not come from a tool result.
+
+    `checked` maps URL -> time the app fetched it; it feeds "Last checked" on official notices.
+    """
     if not isinstance(raw, dict) or not _text(raw.get("headline")):
         raise PlannerError("The model returned a plan in the wrong format. Try again.")
 
@@ -358,6 +377,7 @@ def clean_plan(raw, seen_urls: set[str]) -> dict:
         "parking": {
             "recommendation": _text(parking.get("recommendation"), 120),
             "details": _text(parking.get("details"), 800),
+            "source_url": url_ok(parking.get("source_url")),
         },
         "route_advice": _text(raw.get("route_advice"), 800),
         "timeline": [
@@ -379,7 +399,7 @@ def clean_plan(raw, seen_urls: set[str]) -> dict:
              "source_url": url_ok(e.get("source_url"))}
             for e in _as_list(raw.get("other_events")) if isinstance(e, dict)
         ][:8],
-        "official_notices": official.clean_notices(raw.get("official_notices"), seen_urls),
+        "official_notices": official.clean_notices(raw.get("official_notices"), seen_urls, checked),
         "assumptions": [_text(a, 400) for a in _as_list(raw.get("assumptions")) if _text(a)][:8],
         "sources": [
             {"url": s["url"], "title": _text(s.get("title"), 160) or s["url"], "used_for": _text(s.get("used_for"), 200)}
@@ -388,8 +408,14 @@ def clean_plan(raw, seen_urls: set[str]) -> dict:
     }
 
 
-def run_tool(tv: TavilyClient, name: str, args: dict, seen_urls: set[str], emit: Callable[[str, str], None]) -> str:
-    """Run one Tavily tool and return compact, clearly-marked untrusted text for the model."""
+def run_tool(
+    tv: TavilyClient, name: str, args: dict, seen_urls: set[str], emit: Callable[[str, str], None],
+    checked: dict | None = None,
+) -> str:
+    """Run one Tavily tool and return compact, clearly-marked untrusted text for the model.
+
+    If `checked` is given, the time each returned page was fetched is recorded in it.
+    """
     if name == "tavily_search":
         query = _text(args.get("query"), 300)
         if not query:
@@ -403,6 +429,7 @@ def run_tool(tv: TavilyClient, name: str, args: dict, seen_urls: set[str], emit:
             kwargs["include_domains"] = domains[:5]
         results = tv.search(**kwargs).get("results", [])
         seen_urls.update(r.get("url", "") for r in results)
+        official.stamp(checked, [r.get("url", "") for r in results])
         emit("results", "\n".join(f"{r.get('title', '')} — {r.get('url', '')}" for r in results) or "nothing found")
         compact = [
             {"title": r.get("title", ""), "url": r.get("url", ""), "content": (r.get("content") or "")[:SNIPPET_CHARS]}
@@ -436,6 +463,7 @@ def run_tool(tv: TavilyClient, name: str, args: dict, seen_urls: set[str], emit:
             pages += recovered
             failed = [u for u in failed if u not in {p["url"] for p in recovered}]
         seen_urls.update(p["url"] for p in pages)
+        official.stamp(checked, [p["url"] for p in pages])
         if failed:
             emit("error", "Could not read: " + ", ".join(failed))
         return UNTRUSTED + json.dumps({"pages": pages, "failed": failed}, ensure_ascii=False)
@@ -458,13 +486,21 @@ def _append_text(messages: list, text: str) -> None:
     last["content"].append({"type": "text", "text": text})
 
 
-def build_request(event: str, origin: str, mode: str, party: int, goal: str) -> str:
+def build_request(event: str, origin: str, mode: str, party: int, goal: str, change: str = "") -> str:
+    """`change` is set only for the second option of a comparison: what differs from the first plan."""
+    variant = ""
+    if change.strip():
+        variant = (
+            "THIS IS A SECOND OPTION FOR THE SAME TRIP, to compare with my first plan.\n"
+            f"WHAT CHANGES IN THIS OPTION: {change.strip()[:200]}\n"
+        )
     return (
         f"EVENT: {event.strip()[:300]}\n"
         f"STARTING FROM: {origin.strip()[:120]}\n"
         f"TRAVEL MODE: {mode}\n"
         f"PEOPLE IN THE GROUP: {party}\n"
         f"GOAL: {goal}\n"
+        f"{variant}"
         "Plan my arrival."
     )
 
@@ -477,8 +513,12 @@ def plan_arrival(
     goal: str,
     on_step: Callable[[Step], None] | None = None,
     model: str = DEFAULT_MODEL,
+    change: str = "",
 ) -> Run:
-    """Run the agent loop. Raises PlannerError with a readable message on failure."""
+    """Run the agent loop. Raises PlannerError with a readable message on failure.
+
+    `change` asks for a second option of the same trip (see build_request); empty for a normal plan.
+    """
     if not event.strip() or not origin.strip():
         raise PlannerError("Enter both the event and where you are starting from.")
 
@@ -492,18 +532,22 @@ def plan_arrival(
 
     if os.getenv("USE_FAKE_CLAUDE") == "1":
         from fake import fake_run  # offline stub for demos without credits
-        return fake_run(run, emit)
+        return fake_run(run, emit, alternative=bool(change.strip()))
 
     started = time.monotonic()
     seen_urls: set[str] = set()
-    messages: list = [{"role": "user", "content": build_request(event, origin, mode, party, goal)}]
-    system = SYSTEM.format(today=time.strftime("%A, %B %d, %Y"), turns=MAX_TOOL_TURNS) + official.PROMPT_ADDON
+    checked: dict[str, str] = {}    # URL -> when the app fetched it (UTC, ISO)
+    messages: list = [{"role": "user", "content": build_request(event, origin, mode, party, goal, change)}]
+    system = (
+        SYSTEM.format(today=time.strftime("%A, %B %d, %Y"), turns=MAX_TOOL_TURNS)
+        + SOURCE_HINTS + official.PROMPT_ADDON
+    )
 
     try:
         client = Anthropic()
         tv = TavilyClient()
         # One fixed scan of government sites, so this check never depends on the model.
-        messages[0]["content"] += official.scan(tv, seen_urls, emit)
+        messages[0]["content"] += official.scan(tv, seen_urls, emit, checked)
         repairs_left = 1
         nudges_left = 1
         force_final = False
@@ -549,7 +593,7 @@ def plan_arrival(
                         for b in tool_uses
                     ]})
                     continue
-                run.plan = clean_plan(submitted.input, seen_urls)
+                run.plan = clean_plan(submitted.input, seen_urls, checked)
                 emit("done", "Plan ready.")
                 break
             if not tool_uses:
@@ -574,7 +618,7 @@ def plan_arrival(
                 run.tool_calls += 1
                 is_error = False
                 try:
-                    content = run_tool(tv, block.name, block.input or {}, seen_urls, emit)
+                    content = run_tool(tv, block.name, block.input or {}, seen_urls, emit, checked)
                 except Exception as exc:  # one failed lookup should not kill the run
                     if explain(exc):
                         raise
@@ -614,8 +658,70 @@ def attendance_line(att: dict | None) -> str:
     return f"about {att['people']:,} people ({BASIS_LABELS.get(att.get('basis'), BASIS_LABELS['estimate'])})"
 
 
-def plan_to_markdown(plan: dict) -> str:
-    """Plain Markdown export of the plan."""
+OPTION_NAMES = ("Option A", "Option B")
+BOOKING_NOTE = (
+    "Choosing an option records your preference only. It does not reserve parking: "
+    "a booking status needs confirmation from the parking service."
+)
+COMPARE_FIELDS = (      # same labels as the screen
+    ("Leave by", lambda p: p.get("leave_by")),
+    ("Arrive by", lambda p: p.get("arrive_by")),
+    ("Travel time (estimate)", lambda p: p.get("travel_time_estimate")),
+    ("Park / drop-off", lambda p: (p.get("parking") or {}).get("recommendation")),
+)
+
+
+def _flat(value) -> str:
+    return " ".join(str(value or "").split())
+
+
+def compare_rows(a: dict, b: dict) -> list[dict]:
+    """Two plans for the same trip, side by side, on fields both already have."""
+    rows = []
+    for label, get in COMPARE_FIELDS:
+        va, vb = _flat(get(a)), _flat(get(b))
+        rows.append({"label": label, "a": va or "n/a", "b": vb or "n/a", "changed": va.casefold() != vb.casefold()})
+    return rows
+
+
+def parking_reasons(a: dict, b: dict) -> list[dict]:
+    """If the parking recommendation differs: each plan's own reason and its link when there is one."""
+    if not compare_rows(a, b)[-1]["changed"]:
+        return []
+    reasons = []
+    for plan in (a, b):
+        parking = plan.get("parking") or {}
+        reasons.append({
+            "recommendation": _flat(parking.get("recommendation")) or "n/a",
+            "reason": _flat(parking.get("details")) or _flat(plan.get("headline")),
+            "source_url": parking.get("source_url") or "",
+        })
+    return reasons
+
+
+def comparison_markdown(a: dict, b: dict, notes: tuple[str, str] = ("", ""), preferred: str = "") -> str:
+    """The "Compared options" section of the export."""
+    def cell(text: str) -> str:
+        return text.replace("|", "/")
+
+    lines = ["## Compared options", ""]
+    lines += [f"- {name}: {note}" for name, note in zip(OPTION_NAMES, notes) if note]
+    lines += ["", f"| | {OPTION_NAMES[0]} | {OPTION_NAMES[1]} |", "|---|---|---|"]
+    lines += [f"| {r['label']} | {cell(r['a'])} | {cell(r['b'])} |" for r in compare_rows(a, b)]
+    reasons = parking_reasons(a, b)
+    if reasons:
+        lines += ["", "Why the parking recommendation changes:"]
+        lines += [
+            f"- {name}: {r['recommendation']}. {r['reason']} {r['source_url']}".rstrip()
+            for name, r in zip(OPTION_NAMES, reasons)
+        ]
+    if preferred:
+        lines += ["", f"Preferred: {preferred}. {BOOKING_NOTE}"]
+    return "\n".join(lines)
+
+
+def plan_to_markdown(plan: dict, comparison: str = "") -> str:
+    """Plain Markdown export of the plan. `comparison` is the optional "Compared options" section."""
     ev = plan["event"]
     att = plan.get("attendance") or {}
     notices = plan.get("official_notices") or []
@@ -633,6 +739,7 @@ def plan_to_markdown(plan: dict) -> str:
         f"- Parking / drop-off: {plan['parking']['recommendation']}. {plan['parking']['details']}",
         f"- Route: {plan['route_advice']}",
         "",
+        *([comparison, ""] if comparison else []),
         *(["## Official notices", *[f"- {line}" for line in official.notice_lines(notices)], ""] if notices else []),
         "## Timeline",
         *[f"- {t['time']}: {t['what']}" for t in plan["timeline"]],

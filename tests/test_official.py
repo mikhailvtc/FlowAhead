@@ -167,3 +167,26 @@ def test_notice_lines():
 
 def test_prompt_addon_is_format_safe():
     assert "{" not in official.PROMPT_ADDON and "}" not in official.PROMPT_ADDON
+
+
+def test_scan_records_when_each_page_was_fetched():
+    tv = StubTavily(THIN_RESULTS, only_for=list(official.LOCAL), pages={PDF: "Northbound closed. " * 100})
+    seen, checked, (_, emit) = set(), {}, collect()
+    official.scan(tv, seen, emit, checked)
+    assert set(checked) == {PDF, FED}
+    assert all(official.checked_label(at).endswith(" ET") for at in checked.values())
+
+
+def test_last_checked_is_shown_only_with_a_real_fetch_time():
+    notice = {"agency": "Miami-Dade County", "title": "Turnpike closed", "kind": "closure",
+              "when": "Dec 14", "where": "SR 836", "impact": "Avoid.", "source_url": GOV,
+              "checked_at": "2030-01-01T00:00:00+00:00"}     # a time sent by the model is ignored
+    fetched = official.clean_notices([notice], {GOV}, {GOV: "2026-12-12T19:55:00+00:00"})[0]
+    assert fetched["checked_at"] == "2026-12-12T19:55:00+00:00"
+    assert "Last checked Dec 12, 2:55 PM ET" in official.notice_lines([fetched])[0]
+
+    for unknown in (official.clean_notices([notice], {GOV})[0],                 # plan made before this field
+                    official.clean_notices([notice], {GOV}, {FED: "2026-12-12T19:55:00+00:00"})[0]):
+        assert "checked_at" not in unknown
+        assert "Last checked" not in official.notice_lines([unknown])[0]
+    assert official.checked_label("yesterday") == "" and official.checked_label("2026-12-12T19:55:00") == ""

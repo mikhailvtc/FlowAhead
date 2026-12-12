@@ -20,6 +20,10 @@ FlowAhead reads those pages for you the day before and turns them into one plan.
 
 - **Leave by / arrive by / travel time / where to park**, sized from the expected crowd.
 - **Official notices**: summits, VIP visits, security zones and closures, only from government pages.
+  Each notice shows **Last checked**: when the app last retrieved that page (Miami time, ET).
+- **Compare two options** of the same trip (another travel mode, goal, or "arrive 15 minutes earlier"):
+  leave by, arrive by, travel time and parking side by side, with the plan's own reason and link when the
+  parking recommendation changes. Picking an option records a preference; it does not book parking.
 - **Expected road load near the venue, hour by hour.** This is the model's estimate from event size, timing
   and the sources, and the screen says so. There is no live traffic feed.
 - **Timeline** of official milestones and your own steps.
@@ -93,12 +97,26 @@ says so; no API calls are made.
 - The list of government domains covers Miami-Dade. Another city needs its own list.
 - Motorcade routes are never published, so the app reports only announced restrictions.
 - Some agency advisories are PDFs that cannot always be read; the plan then says the dates were not confirmed.
+- "Last checked" is the time of the app's own lookup through Tavily, not the time the agency last edited the page.
+- Parking: when a source gives only a lot's capacity, the number of free spaces stays unknown.
+- The second option of a comparison is a separate agent run, so it takes as long as the first plan.
 
 ## What is next
 
 The larger idea is collective: people share their trip plans in advance, and the system spreads arrivals
 across time slots, parking lots and approaches, so that advice given to thousands of people does not just
 move the jam to another road. Event organizers get the forecast of arrivals and parking demand.
+
+Ideas for the next stage, not built yet:
+
+- **Explore**: a map with a time slider. Today's hourly strip is an estimate of load around the venue. A
+  forecast for one bridge or ramp needs the route geometry, the estimated time the driver reaches that
+  segment, and the published window of the restriction. Google Maps is a possible future integration.
+- **Organizer**: compare the original plans with a redistribution scenario, keeping three things apart:
+  original plans, suggestions sent to drivers, and choices drivers actually confirmed. Until such data
+  exists, this can only be a clearly labelled demo scenario.
+- **Booking**: a parking reservation status needs confirmation from the parking service.
+- Direct APIs for schedules and geodata (for example the Miami Beach parking layer) next to Tavily search.
 
 ## License
 

@@ -118,3 +118,63 @@ def test_extract_retries_failed_pages_in_depth():
     assert "Turnpike closed 3 PM to 7 PM" in out
     assert pdf in seen and "error" not in steps
     assert out.startswith(planner.UNTRUSTED)
+
+
+def test_search_records_fetch_time_only_when_asked():
+    class Tv:
+        def search(self, **kwargs):
+            return {"results": [{"url": SEEN, "title": "Parking", "content": "lots"}]}
+
+    seen, checked = set(), {}
+    planner.run_tool(Tv(), "tavily_search", {"query": "parking"}, seen, lambda k, t: None, checked)
+    assert set(checked) == {SEEN}
+    planner.run_tool(Tv(), "tavily_search", {"query": "parking"}, set(), lambda k, t: None)   # old call still works
+
+
+def test_request_mentions_a_second_option_only_when_asked():
+    assert "SECOND OPTION" not in planner.build_request("Game", "Home", "Car", 2, "On time")
+    asked = planner.build_request("Game", "Home", "Car", 2, "On time", "Arrive 15 minutes earlier")
+    assert "SECOND OPTION" in asked and "Arrive 15 minutes earlier" in asked
+
+
+def test_two_options_are_compared_on_existing_fields():
+    a = planner.clean_plan(raw_plan(), {SEEN})
+    b = planner.clean_plan(raw_plan(
+        leave_by="9:00 AM", arrive_by="10:15 am",
+        parking={"recommendation": "Lot 10", "details": "Closer gate.", "source_url": SEEN},
+    ), {SEEN})
+    rows = planner.compare_rows(a, b)
+    assert [r["label"] for r in rows] == ["Leave by", "Arrive by", "Travel time (estimate)", "Park / drop-off"]
+    assert [r["changed"] for r in rows] == [True, False, False, True]
+
+    reasons = planner.parking_reasons(a, b)
+    assert reasons[0] == {"recommendation": "Lot 70", "reason": "Prepaid only.", "source_url": ""}
+    assert reasons[1] == {"recommendation": "Lot 10", "reason": "Closer gate.", "source_url": SEEN}
+    assert planner.parking_reasons(a, a) == []
+
+    section = planner.comparison_markdown(a, b, ("Car", "Car · earlier"), "Option B")
+    assert "| Leave by | 9:15 AM | 9:00 AM |" in section and SEEN in section
+    assert "Preferred: Option B" in section and "confirmation from the parking service" in section
+    export = planner.plan_to_markdown(b, section)
+    assert "## Compared options" in export and "## Timeline" in export
+    assert "## Compared options" not in planner.plan_to_markdown(b)
+
+
+def test_a_plan_made_before_the_new_fields_still_works():
+    old = planner.clean_plan(raw_plan(), {SEEN})
+    del old["parking"]["source_url"]                    # as stored before this version
+    old["official_notices"] = [{"agency": "FAA", "title": "VIP TFR", "kind": "vip_visit", "when": "Dec 14",
+                                "where": "Miami", "impact": "Delays.", "source_url": "https://tfr.faa.gov/x"}]
+    export = planner.plan_to_markdown(old)
+    assert "FAA: VIP TFR" in export and "Last checked" not in export
+    assert planner.parking_reasons(old, old) == []
+    assert planner.compare_rows(old, {})[0] == {"label": "Leave by", "a": "9:15 AM", "b": "n/a", "changed": True}
+
+
+def test_offline_stub_second_option_differs(monkeypatch):
+    monkeypatch.setenv("USE_FAKE_CLAUDE", "1")
+    a = planner.plan_arrival("Any event", "Anywhere", "Car", 2, "On time")
+    b = planner.plan_arrival("Any event", "Anywhere", "Car", 2, "On time", change="Arrive earlier")
+    assert a.fake and b.fake
+    assert planner.parking_reasons(a.plan, b.plan)
+    assert planner.plan_to_markdown(b.plan, planner.comparison_markdown(a.plan, b.plan))

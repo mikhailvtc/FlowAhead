@@ -8,7 +8,7 @@ from __future__ import annotations
 PLACEHOLDER = "placeholder (demo stub)"
 
 
-def fake_run(run, emit):
+def fake_run(run, emit, alternative: bool = False):
     emit("search", "Hard Rock Stadium parking lots opening time game day")
     emit("results", "Demo stub: no live search was made.")
     emit("thought", "Demo stub: with real keys Claude decides here what to read next.")
@@ -38,5 +38,9 @@ def fake_run(run, emit):
         "assumptions": ["Demo stub: all values on this screen are placeholders."],
         "sources": [],
     }
+    if alternative:     # second option of a comparison: other placeholders, so the table has a difference
+        run.plan.update(leave_by="9:45 AM", arrive_by="10:45 AM")
+        run.plan["parking"] = {"recommendation": "On-site lot, prepaid pass", "details": PLACEHOLDER}
+        run.plan["timeline"][0]["time"] = "9:45 AM"
     emit("done", "Plan ready (demo stub).")
     return run
