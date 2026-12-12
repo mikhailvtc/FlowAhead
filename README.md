@@ -48,6 +48,7 @@ Guardrails:
 - Web content is passed to the model as untrusted data, and the prompt says never to follow instructions in it.
 - A link is shown only if its URL came back from a tool call. An official notice must cite a government
   page; the badge is decided by code from the domain, not by the model.
+- Text from the model is shown literally, so a web page cannot smuggle a link or an image onto the screen.
 - Limits: 5 research turns, 150 seconds, 8000 output tokens per call. A malformed plan gets one repair round.
 - API keys are read from `.env` on the server and never sent to the browser.
 
@@ -79,8 +80,9 @@ says so; no API calls are made.
 | `app.py` | Streamlit screen: form, live agent steps, the plan |
 | `planner.py` | Agent loop, tool definitions, plan schema and validation, Markdown export |
 | `official.py` | Government-site scan, notice schema and filtering |
+| `safetext.py` | Escapes model and web text before it is shown |
 | `fake.py` | Offline stub for `USE_FAKE_CLAUDE=1` |
-| `tests/` | Unit tests |
+| `tests/` | Unit tests, including the whole screen run offline with the stub |
 
 `quickstart/` and `langchain-deepagents/` are the organizers' starter examples this project was built from
 ([Tavily Agent Starter](https://github.com/lakshyaag-tavily/tavily-hackathon-starter)).
