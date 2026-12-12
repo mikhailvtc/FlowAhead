@@ -16,6 +16,7 @@ load_dotenv(Path(__file__).parent / ".env")  # keys stay on the server
 
 import official  # noqa: E402
 import planner  # noqa: E402  (after load_dotenv so CLAUDE_MODEL is picked up)
+from safetext import flat, link_url, md, soft  # noqa: E402
 
 DEFAULT_EVENT = "Miami Dolphins vs Chicago Bears, Sunday Dec 13 2026, 1:00 PM, Hard Rock Stadium"
 MODES = ["Car (I need parking)", "Rideshare (Uber / Lyft)", "Public transit or shuttle"]
@@ -33,14 +34,14 @@ st.set_page_config(page_title="FlowAhead", page_icon="🚦", layout="wide")
 
 def render_step(step: planner.Step) -> None:
     if step.kind == "search":
-        st.markdown(f"🔎 **Search:** {step.text}")
+        st.markdown(f"🔎 **Search:** {md(step.text)}")
     elif step.kind == "results":
         st.text(step.text)          # titles come from the web: plain text, no markdown
     elif step.kind == "read":
         st.markdown("📖 **Reading the page to confirm:**")
         st.text(step.text)
     elif step.kind == "thought":
-        st.markdown(f"💭 {step.text}")
+        st.markdown(f"💭 {soft(step.text)}")
     elif step.kind == "error":
         st.warning(step.text)
     elif step.kind == "limit":
@@ -54,8 +55,8 @@ def congestion_strip(hours: list[dict]) -> str:
     for h in hours:
         color = LEVEL_COLORS[h["level"]]
         cells.append(
-            f'<div title="{html.escape(h["why"])}" style="flex:1;min-width:54px;text-align:center">'
-            f'<div style="font-size:0.8rem;opacity:0.75">{html.escape(h["hour"])}</div>'
+            f'<div title="{html.escape(flat(h["why"]))}" style="flex:1;min-width:54px;text-align:center">'
+            f'<div style="font-size:0.8rem;opacity:0.75">{html.escape(flat(h["hour"]))}</div>'
             f'<div style="background:{color};color:#fff;border-radius:6px;padding:10px 0;font-weight:600">'
             f'{LEVEL_NAMES[h["level"]]}</div></div>'
         )
@@ -67,7 +68,7 @@ def big_number(label: str, value: str, size: str = "1.7rem") -> str:
     return (
         f'<div style="font-size:0.85rem;opacity:0.7">{html.escape(label)}</div>'
         f'<div style="font-size:{size};font-weight:600;line-height:1.3;margin-bottom:0.8rem">'
-        f'{html.escape(value or "n/a")}</div>'
+        f'{html.escape(flat(value) or "n/a")}</div>'
     )
 
 
@@ -77,20 +78,25 @@ def render_plan(run: planner.Run) -> None:
     if run.fake:
         st.warning("Demo stub is on (USE_FAKE_CLAUDE=1): placeholder data, no live calls were made.")
 
-    st.subheader(ev["name"] or "Your event")
-    st.caption(" · ".join(x for x in (ev["venue"], ev["date"], f"starts {ev['start_time']}") if x))
+    st.subheader(md(ev["name"]) or "Your event")
+    st.caption(" · ".join(md(x) for x in (ev["venue"], ev["date"], f"starts {ev['start_time']}") if x))
     att = plan.get("attendance") or {}
     st.markdown(f"👥 **Expected crowd:** {planner.attendance_line(att)}")
     if att.get("note"):
         st.text(att["note"])        # may quote the web: plain text, no markdown
     if att.get("source_url"):
-        st.markdown(f"[Attendance source]({att['source_url']})")
-    st.success(plan["headline"])
+        st.markdown(f"[Attendance source]({link_url(att['source_url'])})")
+    st.success(md(plan["headline"]))
 
     notices = plan.get("official_notices") or []
     if notices:
         st.markdown("#### 🏛️ Official notices")
-        for line in official.notice_lines(notices):
+        shown = [
+            {**n, **{k: md(n.get(k)) for k in ("agency", "title", "when", "where", "impact")},
+             "source_url": link_url(n.get("source_url"))}
+            for n in notices
+        ]
+        for line in official.notice_lines(shown):
             st.markdown(line)
         st.caption(
             "Government pages only. Motorcade routes are never published: only announced restrictions are shown."
@@ -103,8 +109,8 @@ def render_plan(run: planner.Run) -> None:
     c4.markdown(big_number("Park / drop-off", plan["parking"]["recommendation"], size="1.1rem"), unsafe_allow_html=True)
 
     left, right = st.columns(2)
-    left.markdown(f"**Parking details**\n\n{plan['parking']['details']}")
-    right.markdown(f"**Route advice**\n\n{plan['route_advice']}")
+    left.markdown(f"**Parking details**\n\n{md(plan['parking']['details'])}")
+    right.markdown(f"**Route advice**\n\n{md(plan['route_advice'])}")
 
     if plan["congestion_by_hour"]:
         st.markdown("#### Expected road load near the venue")
@@ -115,40 +121,42 @@ def render_plan(run: planner.Run) -> None:
         )
         with st.expander("Why these levels"):
             for h in plan["congestion_by_hour"]:
-                st.markdown(f"- **{h['hour']}** ({LEVEL_NAMES[h['level']]}): {h['why']}")
+                st.markdown(f"- **{md(h['hour'])}** ({LEVEL_NAMES[h['level']]}): {md(h['why'])}")
 
     left, right = st.columns(2)
     with left:
         st.markdown("#### Your timeline")
         for t in plan["timeline"]:
             icon = "🚗" if t["kind"] == "you" else "🏟️"
-            st.markdown(f"{icon} **{t['time']}** {t['what']}")
+            st.markdown(f"{icon} **{md(t['time'])}** {md(t['what'])}")
         st.caption("🚗 your steps · 🏟️ official schedule")
     with right:
         st.markdown("#### What could go wrong")
         if not plan["risks"]:
             st.write("No specific risks found.")
         for r in plan["risks"]:
-            link = f" [source]({r['source_url']})" if r["source_url"] else ""
-            st.markdown(f"{SEVERITY_ICONS[r['severity']]} **{r['title']}**: {r['detail']}{link}")
+            link = f" [source]({link_url(r['source_url'])})" if r["source_url"] else ""
+            st.markdown(f"{SEVERITY_ICONS[r['severity']]} **{md(r['title'])}**: {md(r['detail'])}{link}")
         if plan["other_events"]:
             st.markdown("#### Also happening that day")
             for e in plan["other_events"]:
-                link = f" [source]({e['source_url']})" if e["source_url"] else ""
+                link = f" [source]({link_url(e['source_url'])})" if e["source_url"] else ""
                 crowd = f", about {e['expected_people']:,} people" if e.get("expected_people") else ""
-                st.markdown(f"🟣 **{e['name']}** ({e['when']}, {e['where']}{crowd}): {e['impact']}{link}")
+                st.markdown(
+                    f"🟣 **{md(e['name'])}** ({md(e['when'])}, {md(e['where'])}{crowd}): {md(e['impact'])}{link}"
+                )
 
     if plan["assumptions"]:
         with st.expander("Assumptions and what could not be confirmed"):
             for a in plan["assumptions"]:
-                st.markdown(f"- {a}")
+                st.markdown(f"- {md(a)}")
 
     st.markdown("#### Sources")
     if not plan["sources"]:
         st.write("No sources.")
     for i, s in enumerate(plan["sources"], 1):
         badge = " 🏛️ official" if official.is_official(s["url"]) else ""
-        st.markdown(f"{i}. [{s['title']}]({s['url']}){badge}: {s['used_for']}")
+        st.markdown(f"{i}. [{md(s['title'])}]({link_url(s['url'])}){badge}: {md(s['used_for'])}")
 
     st.download_button(
         "Download plan (Markdown)",
@@ -169,7 +177,7 @@ st.caption(
 fake_mode = os.getenv("USE_FAKE_CLAUDE") == "1"
 missing = [k for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY") if not os.getenv(k)]
 if missing and not fake_mode:
-    st.error(f"Missing in .env: {', '.join(missing)}")
+    st.error(f"Missing in .env: {', '.join(missing)}. For an offline demo set USE_FAKE_CLAUDE=1.")
     st.stop()
 
 with st.form("trip"):

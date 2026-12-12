@@ -344,7 +344,7 @@ def clean_plan(raw, seen_urls: set[str]) -> dict:
             continue
         try:
             level = max(1, min(5, int(h.get("level", 0))))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         hours.append({"hour": _text(h.get("hour"), 12), "level": level, "why": _text(h.get("why"), 240)})
 
@@ -443,6 +443,10 @@ def run_tool(tv: TavilyClient, name: str, args: dict, seen_urls: set[str], emit:
     return f"Unknown tool: {name}"
 
 
+NUDGE_TEXT = (
+    "Do not answer in plain text and do not ask me questions. Make reasonable assumptions, list them in "
+    "`assumptions`, use the tools if you still need them, then call submit_plan."
+)
 STOP_TEXT = "Research budget is used. Do not search or read more pages. Call submit_plan now with what you have."
 
 
@@ -501,10 +505,11 @@ def plan_arrival(
         # One fixed scan of government sites, so this check never depends on the model.
         messages[0]["content"] += official.scan(tv, seen_urls, emit)
         repairs_left = 1
+        nudges_left = 1
         force_final = False
         announced = False
-        # +3 turns: the requested plan, one repair, one "I said stop researching".
-        for turn in range(MAX_TOOL_TURNS + 3):
+        # +4 turns: the requested plan, one repair, one "I said stop researching", one text-only answer.
+        for turn in range(MAX_TOOL_TURNS + 4):
             late = time.monotonic() - started > DEADLINE_S
             final = force_final or turn >= MAX_TOOL_TURNS or (turn > 0 and late)
             if final and not force_final and not announced:
@@ -548,6 +553,12 @@ def plan_arrival(
                 emit("done", "Plan ready.")
                 break
             if not tool_uses:
+                if nudges_left and response.content:    # answered in prose or asked a question: ask once more
+                    nudges_left -= 1
+                    emit("error", "Claude answered in text instead of a plan: asking again.")
+                    messages.append({"role": "assistant", "content": response.content})
+                    messages.append({"role": "user", "content": NUDGE_TEXT})
+                    continue
                 raise PlannerError("The model did not return a plan. Try again.")
 
             messages.append({"role": "assistant", "content": response.content})
