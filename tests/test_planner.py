@@ -85,7 +85,7 @@ def test_leaked_markup_is_cut_from_text():
 def test_offline_stub_returns_a_complete_plan(monkeypatch):
     monkeypatch.setenv("USE_FAKE_CLAUDE", "1")
     steps = []
-    run = planner.plan_arrival("Any event", "Anywhere", "Car", 2, "On time", on_step=steps.append)
+    run = planner.plan_arrival("Any event", "Anywhere", "On time", on_step=steps.append)
     assert run.fake and steps
     expected = set(planner.clean_plan(raw_plan(), {SEEN}))
     assert expected <= set(run.plan)        # the stub has every key the screen reads
@@ -94,7 +94,7 @@ def test_offline_stub_returns_a_complete_plan(monkeypatch):
 
 def test_empty_input_is_refused_before_any_call():
     with pytest.raises(planner.PlannerError):
-        planner.plan_arrival("  ", "Sunny Isles", "Car", 2, "On time")
+        planner.plan_arrival("  ", "Sunny Isles", "On time")
 
 
 class StubExtract:
@@ -132,8 +132,8 @@ def test_search_records_fetch_time_only_when_asked():
 
 
 def test_request_mentions_a_second_option_only_when_asked():
-    assert "SECOND OPTION" not in planner.build_request("Game", "Home", "Car", 2, "On time")
-    asked = planner.build_request("Game", "Home", "Car", 2, "On time", "Arrive 15 minutes earlier")
+    assert "SECOND OPTION" not in planner.build_request("Game", "Home", "On time")
+    asked = planner.build_request("Game", "Home", "On time", "Arrive 15 minutes earlier")
     assert "SECOND OPTION" in asked and "Arrive 15 minutes earlier" in asked
 
 
@@ -144,7 +144,7 @@ def test_two_options_are_compared_on_existing_fields():
         parking={"recommendation": "Lot 10", "details": "Closer gate.", "source_url": SEEN},
     ), {SEEN})
     rows = planner.compare_rows(a, b)
-    assert [r["label"] for r in rows] == ["Leave by", "Arrive by", "Travel time (estimate)", "Park / drop-off"]
+    assert [r["label"] for r in rows] == ["Leave by", "Arrive by", "Travel time (estimate)", "Parking"]
     assert [r["changed"] for r in rows] == [True, False, False, True]
 
     reasons = planner.parking_reasons(a, b)
@@ -173,8 +173,8 @@ def test_a_plan_made_before_the_new_fields_still_works():
 
 def test_offline_stub_second_option_differs(monkeypatch):
     monkeypatch.setenv("USE_FAKE_CLAUDE", "1")
-    a = planner.plan_arrival("Any event", "Anywhere", "Car", 2, "On time")
-    b = planner.plan_arrival("Any event", "Anywhere", "Car", 2, "On time", change="Arrive earlier")
+    a = planner.plan_arrival("Any event", "Anywhere", "On time")
+    b = planner.plan_arrival("Any event", "Anywhere", "On time", change="Arrive earlier")
     assert a.fake and b.fake
     assert planner.parking_reasons(a.plan, b.plan)
     assert planner.plan_to_markdown(b.plan, planner.comparison_markdown(a.plan, b.plan))

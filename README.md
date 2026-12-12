@@ -18,10 +18,11 @@ FlowAhead reads those pages for you the day before and turns them into one plan.
 
 ## What you get
 
-- **Leave by / arrive by / travel time / where to park**, sized from the expected crowd.
+- **Leave by / arrive by / travel time / where to park**, sized from the expected crowd. The plan is built
+  for a trip in your own car.
 - **Official notices**: summits, VIP visits, security zones and closures, only from government pages.
   Each notice shows **Last checked**: when the app last retrieved that page (Miami time, ET).
-- **Compare two options** of the same trip (another travel mode, goal, or "arrive 15 minutes earlier"):
+- **Compare two options** of the same trip (another goal, or "arrive 15 minutes earlier"):
   leave by, arrive by, travel time and parking side by side, with the plan's own reason and link when the
   parking recommendation changes. Picking an option records a preference; it does not book parking.
 - **Expected road load near the venue, hour by hour.** This is the model's estimate from event size, timing
@@ -31,6 +32,53 @@ FlowAhead reads those pages for you the day before and turns them into one plan.
 - **Assumptions**: what could not be confirmed.
 - **Sources**, with an "official" badge for government domains, and a Markdown export.
 - The agent's steps are shown live while it works.
+
+## Live example: this Build Day, in Wynwood
+
+The app opens on a ready-made example: the Build Day itself (The DOCK, 400 NW 26th St, Saturday
+December 12, 2026, 12 PM to 6 PM). The stadium example is one click away.
+
+- **Map** with real geometry from OpenStreetMap: the venue, two garages and two open lots as separate
+  markers, and the streets named for street parking as colored lines.
+- **Your stay**: arrival time, departure time and vehicle height. For every parking option the app shows
+  the cost of the whole stay, the walk to the venue, whether the vehicle fits, and the declared demand.
+- **Shared board**: pick a parking option, declare the trip, and the next drivers see it. Declared trips
+  are summed into a demand forecast, and the app recommends alternatives when your choice is the most
+  requested one or does not fit the vehicle.
+- The same facts go to the agent, so "Plan my arrival" checks today's rates, restrictions and local news
+  with Tavily and answers with sources.
+
+What is real and what is not, as the screen itself says:
+
+| | |
+|---|---|
+| Real | Coordinates and street lines (OpenStreetMap). Rates and rules read on the operators' pages and the Miami Parking Authority site; for Wynwood Garage, whose operator page could not be read, figures from the reseller ParkMobile and a 2019 press release. A source link is shown where one exists. |
+| Unknown | Live occupancy. It was not found on any page we could read, so the app never shows a number of free spaces. A price that is not posted is also shown as Unknown. |
+| Forecast | Declared demand: trips that users announced in advance. Intent, not measurement. |
+| Simulated | The demo trips: generated in memory, never stored, labelled simulated, with a switch to turn them off. |
+| Estimate | Cost (published rate, prorated), walking time (along the street grid, not a routed path), road load by hour (Claude). |
+
+What could be confirmed on December 12, 2026, each fact read twice by independent agents through Tavily:
+
+- 545 WYN Garage (Legacy Parking): the posted hourly table and the 12-hour weekend rate of $15. The page does
+  not say which of the two is charged for a six-hour Saturday stay, so the screen shows both as a range.
+- Miami Parking Authority pilot, since December 1, 2026: $5.00/h in high-demand zones (NW 24th St, NW 28th St,
+  NW 3rd Ave, NW 2nd Ave) and $1.50/h in lower-demand zones, Fridays and Saturdays, 6 PM to midnight. The
+  event ends at 6 PM; the standard daytime rate is not stated on the MPA pages we read, so street parking
+  costs Unknown. NW 26th St is not named on the pilot page at all.
+- Wynwood Garage: the operator's rate page could not be read, so its price is Unknown. Two reseller pages
+  give different clearance heights (6'8" and 8'2"); the app shows both and answers Unknown in between.
+- 245 NW 27th St: no operator or price was found, and OpenStreetMap has no mapped address there.
+- 318 NW 23rd St is the address of Mana Wynwood Convention Center; that its on-site lot is the one meant is
+  an assumption, and the screen says so.
+- OpenStreetMap maps curb parking lanes on one section only (NW 24th St); it is outlined on the map.
+
+Not connected in this build: Google Maps Places and Routes (no key), so there is no live traffic. The map
+uses keyless sources instead: satellite imagery from Esri World Imagery, and walking routes from each garage
+and lot to the venue, routed once on OpenStreetMap data (OSRM foot profile, routing.openstreetmap.de) and
+saved in `wynwood_geo.json`. Links open the same walk in Google Maps or Apple Maps. Labels such as
+"~240 cars" on a street are an estimate of room at the curb (drawn length, 6.7 m per car, both sides, 70%
+usable), not a count of real or free spaces. Confirmations of arrival and of leaving a space are not built yet.
 
 ## How it works
 
@@ -53,7 +101,7 @@ Guardrails:
 - A link is shown only if its URL came back from a tool call. An official notice must cite a government
   page; the badge is decided by code from the domain, not by the model.
 - Text from the model is shown literally, so a web page cannot smuggle a link or an image onto the screen.
-- Limits: 5 research turns, 150 seconds, 8000 output tokens per call. A malformed plan gets one repair round.
+- Limits: 5 research turns, 150 seconds, 16000 output tokens per call. A malformed plan gets one repair round.
 - API keys are read from `.env` on the server and never sent to the browser.
 
 ## Run
@@ -63,8 +111,11 @@ You need [uv](https://docs.astral.sh/uv/) and two keys: `ANTHROPIC_API_KEY` and 
 ```bash
 uv sync
 cp .env.example .env        # paste both keys
-uv run streamlit run app.py
+uv run streamlit run mobile.py     # the phone screen: a map on top, the plan in a sheet over it
 ```
+
+`mobile.py` is the main screen and is made for a phone. `uv run streamlit run app.py` opens the wide desktop
+screen with the same data and agent, plus the side-by-side comparison of two options.
 
 One request takes about 45 to 60 seconds.
 
@@ -81,10 +132,15 @@ says so; no API calls are made.
 
 | File | What it does |
 |---|---|
-| `app.py` | Streamlit screen: form, live agent steps, the plan |
+| `mobile.py` | Main screen, for a phone: map, recommended parking, live agent steps, the plan |
+| `app.py` | Desktop screen: form, shared board, live agent steps, the plan, comparison of two options |
 | `planner.py` | Agent loop, tool definitions, plan schema and validation, Markdown export |
 | `official.py` | Government-site scan, notice schema and filtering |
 | `safetext.py` | Escapes model and web text before it is shown |
+| `crowd.py` | Shared board: declared trips (SQLite), counts, the summary handed to the agent |
+| `buildday.py` | The Build Day example: parking options, cost of a stay, height check, demand forecast, ranking |
+| `wynwood_geo.json` | Venue, parking points and street lines from OpenStreetMap |
+| `i18n.py` | English and Russian interface |
 | `fake.py` | Offline stub for `USE_FAKE_CLAUDE=1` |
 | `tests/` | Unit tests, including the whole screen run offline with the stub |
 
