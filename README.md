@@ -33,6 +33,24 @@ FlowAhead reads those pages for you the day before and turns them into one plan.
 - **Sources**, with an "official" badge for government domains, and a Markdown export.
 - The agent's steps are shown live while it works.
 
+## Demo story: guest, organizer, city
+
+`uv run streamlit run story.py` (or just open `story.html` in a browser, no server needed) tells the whole
+idea in one screen, on the real map of Wynwood:
+
+1. **Guest** opens the link from the ticket, sees that a concert next door ends as they arrive, and compares
+   two ways out of the peak: arrive earlier, or park elsewhere and walk a few minutes. The last step is
+   "Go to payment at the operator", shown as a handoff and marked **Demo**: nothing is opened or charged.
+2. **Organizer** sees how many drivers chose each parking and each 15-minute window, planned and booked
+   separately. When too many plan one entrance, one button offers an alternative; as guests accept it, the
+   expected peak at that entrance goes down on the screen.
+3. **City coordinator** sees neighbouring events together and can mark a street to keep clear for emergency
+   services; guests who planned to park there get a new recommendation before they leave home.
+
+Real on this screen: coordinates, street lines and walking routes (OpenStreetMap), the posted 545 WYN rates.
+Simulated, and labelled so: guests' plans, bookings, acceptances and the concert. The comfortable level per
+entrance is an assumption. English and Russian.
+
 ## Live example: this Build Day, in Wynwood
 
 The app opens on a ready-made example: the Build Day itself (The DOCK, 400 NW 26th St, Saturday
@@ -133,6 +151,7 @@ says so; no API calls are made.
 | File | What it does |
 |---|---|
 | `mobile.py` | Main screen, for a phone: map, recommended parking, live agent steps, the plan |
+| `story.py`, `storypage.py`, `story_template.html` | Demo story screen: three roles on one map; `story.html` is the built standalone page |
 | `app.py` | Desktop screen: form, shared board, live agent steps, the plan, comparison of two options |
 | `planner.py` | Agent loop, tool definitions, plan schema and validation, Markdown export |
 | `official.py` | Government-site scan, notice schema and filtering |

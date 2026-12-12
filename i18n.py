@@ -304,6 +304,34 @@ RU = {
     "Street parking: NW 28th St": "Уличная парковка: NW 28th St",
     "Street parking: NW 3rd Ave": "Уличная парковка: NW 3rd Ave",
     "Street parking: NW 2nd Ave": "Уличная парковка: NW 2nd Ave",
+    # the map-style screen: address fields, cards, tabs
+    "An arrival plan for a big event: Claude checks schedules, parking and closures with Tavily.":
+        "План приезда на большое событие: Claude проверяет расписание, парковки и перекрытия через Tavily.",
+    "Another address": "Другой адрес",
+    "Type an event or an address, or pick a venue below.": "Введите событие или адрес или выберите площадку ниже.",
+    "Type the event or the address first.": "Сначала введите событие или адрес.",
+    "Arrive": "Приезд",
+    "Height, ft": "Высота, футы",
+    "Leave": "Отъезд",
+    "Trip settings: goal, approach, parking": "Параметры поездки: цель, подъезд, парковка",
+    "Declare your approach and parking, and other drivers see the load in advance.":
+        "Заявите подъезд и парковку — другие водители заранее увидят нагрузку.",
+    "Parking options": "Варианты парковки",
+    "Shared board": "Общее табло",
+    "About the data": "О данных",
+    "recommended": "рекомендуем",
+    "Full table: published rates, clearance, sources": "Полная таблица: опубликованные тарифы, высота, источники",
+    "Numbers like \"~240 cars\" are an estimate of room at the curb, not free spaces. "
+    "© OpenStreetMap contributors.":
+        "Числа вида «~240 cars» — оценка места у бордюра, а не свободные места. © Участники OpenStreetMap.",
+    "From the north": "С севера",
+    "From the south": "С юга",
+    "From the east": "С востока",
+    "From the west": "С запада",
+    "Venue parking": "Парковка площадки",
+    "Garage nearby": "Гараж рядом",
+    "Street parking": "Уличная парковка",
+    "Drop-off / rideshare": "Высадка / такси",
 }
 
 

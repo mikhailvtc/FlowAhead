@@ -1,0 +1,20 @@
+# The look of FlowAhead: one blue accent, filled inputs, rounded corners, the system font.
+[theme]
+font = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif"
+baseRadius = "12px"
+buttonRadius = "12px"
+showWidgetBorder = false
+
+[theme.light]
+primaryColor = "#007AFF"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F2F7"
+textColor = "#1C1C1E"
+borderColor = "#E5E5EA"
+
+[theme.dark]
+primaryColor = "#0A84FF"
+backgroundColor = "#1C1C1E"
+secondaryBackgroundColor = "#2C2C2E"
+textColor = "#F2F2F7"
+borderColor = "#3A3A3C"

@@ -22,6 +22,7 @@ import crowd  # noqa: E402
 import mapview  # noqa: E402
 import official  # noqa: E402
 import planner  # noqa: E402
+import ui  # noqa: E402
 from i18n import lang, language_note, language_switch, t  # noqa: E402
 from safetext import flat, link_url, md, soft  # noqa: E402
 
@@ -50,7 +51,7 @@ SCENARIOS = {
         "label": "Dolphins · Hard Rock", "title": "Miami Dolphins vs Chicago Bears",
         "sub": "Hard Rock Stadium · Sunday Dec 13, 1:00 PM",
         "event": "Miami Dolphins vs Chicago Bears, Sunday Dec 13 2026, 1:00 PM, Hard Rock Stadium",
-        "origin": "Sunny Isles Beach", "arrive": time(11, 30),
+        "origin": "Sunny Isles", "arrive": time(11, 30),
         "approaches": crowd.APPROACHES, "lots": crowd.LOTS, "demo": crowd.demo_trips,
         "parking": False,
         "center": (25.9580, -80.2389),   # approximate stadium centre
@@ -87,6 +88,7 @@ def esc(value) -> str:
 
 
 st.set_page_config(page_title="FlowAhead", page_icon="🚦", layout="centered", initial_sidebar_state="collapsed")
+ui.apply_style()       # the shared look; the phone-only rules below come after it and win
 st.markdown(
     """
 <style>
@@ -135,7 +137,7 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], footer {display: none
 .st-key-times [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: 10px !important;}
 .st-key-times [data-testid="stColumn"] {min-width: 0 !important; flex: 1 1 0 !important; width: auto !important;}
 </style>
-""".replace("SHEET_BG", "#0e1117" if st.context.theme.type == "dark" else "#ffffff"),
+""".replace("SHEET_BG", "#1c1c1e" if st.context.theme.type == "dark" else "#ffffff"),
     unsafe_allow_html=True,
 )
 
@@ -324,8 +326,8 @@ with sheet:
 
     with st.expander(f"⚙️ {tt('Trip details')}"):
         event = st.text_input(t("Event"), value=sc["event"], max_chars=300, key=f"m_event_{scenario_id}")
-        origin = st.text_input(t("Starting from (a neighborhood is enough)"), value=sc["origin"], max_chars=120,
-                               key=f"m_origin_{scenario_id}")
+        origin = ui.address_field(ui.tr("From"), f"m_origin_{scenario_id}", ui.ORIGINS, sc["origin"],
+                                  ui.tr("Ready-made addresses"), placeholder=ui.tr("Address or neighborhood"))
         goal = st.selectbox(t("What matters most?"), GOALS, format_func=t, key="m_goal")
         vehicle_ft = (
             st.number_input(t("Vehicle height, ft"), min_value=4.0, max_value=14.0, value=6.0, step=0.5, key="m_ft")

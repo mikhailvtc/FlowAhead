@@ -25,4 +25,4 @@ st.markdown(
     </style>""",
     unsafe_allow_html=True,
 )
-components.html(storypage.build_html(), height=900, scrolling=False)
+components.html(storypage.build_html(), height=900, scrolling=True)

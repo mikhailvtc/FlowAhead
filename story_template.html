@@ -44,7 +44,7 @@ main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 452px;mi
 #map{height:100%;background:#0a0f1a}
 #mapwrap{position:relative;min-height:0}
 .leaflet-container{background:#0a0f1a;font:inherit}
-.leaflet-tile-pane{filter:brightness(1.75) contrast(1.05) saturate(1.3)}
+.leaflet-tile-pane{filter:brightness(.42) saturate(.55) contrast(1.15) hue-rotate(-8deg)}
 .leaflet-control-attribution{background:rgba(7,11,20,.7)!important;color:#6f7b96!important;font-size:10px}
 .leaflet-control-attribution a{color:#8f9bb8!important}
 .leaflet-control-zoom a{background:#121a2c!important;color:#cfd8ee!important;border-color:#222c44!important}
@@ -82,7 +82,7 @@ aside::-webkit-scrollbar{width:8px} aside::-webkit-scrollbar-thumb{background:rg
 @keyframes hot{50%{box-shadow:0 0 0 3px rgba(7,11,20,.85),0 0 40px 8px var(--c)}}
 .concert{width:16px;height:16px;border-radius:50%;background:var(--amber);color:rgba(255,181,71,.85);box-shadow:0 0 18px var(--amber)}
 .concert:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid currentColor;animation:ring 2.2s ease-out 1.1s infinite}
-.closed-tag{background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:3px 8px;box-shadow:0 0 18px rgba(255,93,108,.7)}
+.closed-tag{width:max-content;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:3px 8px;box-shadow:0 0 18px rgba(255,93,108,.7)}
 .dash{stroke-dasharray:10 9;animation:dash 1s linear infinite}
 @keyframes dash{to{stroke-dashoffset:-19}}
 
@@ -128,7 +128,7 @@ h1{font-size:20px;margin:2px 0 4px;letter-spacing:.1px}
 .prow:first-child{border-top:0}
 .pname{font-weight:600;font-size:12.5px;line-height:1.25;align-self:center}
 .pname small{display:block;color:var(--muted);font-weight:500}
-.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;height:74px;align-items:end;position:relative}
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;height:84px;align-items:end;position:relative}
 .bar{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center}
 .bar .p{position:absolute;bottom:0;left:0;right:0;border-radius:6px 6px 2px 2px;background:rgba(76,157,255,.3);
   border:1px solid rgba(76,157,255,.55);transition:height .7s cubic-bezier(.2,.9,.2,1),background .5s,border-color .5s;min-height:2px}
@@ -181,7 +181,7 @@ h1{font-size:20px;margin:2px 0 4px;letter-spacing:.1px}
 @media (max-width:980px){
   body{overflow:auto} #app{height:auto;min-height:100vh}
   header{flex-wrap:wrap;gap:10px} .tag{display:none} .steps{order:3;width:100%;margin:0} .step{flex:1;justify-content:center;padding:7px 6px} .step small{display:none}
-  main{grid-template-columns:1fr} #mapwrap{height:46vh} aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  main{grid-template-columns:1fr} #mapwrap{height:46vh} aside{border-left:0;border-top:1px solid var(--line);overflow:visible} .legend{display:none}
 }
 </style>
 </head>
@@ -200,7 +200,7 @@ h1{font-size:20px;margin:2px 0 4px;letter-spacing:.1px}
   <main>
     <div id="mapwrap">
       <div id="map"></div>
-      <div class="clock"><b>Sat, Dec 12 · 10:40</b><small data-t="clock"></small></div>
+      <div class="clock"><b data-t="now"></b><small data-t="clock"></small></div>
       <div class="legend" id="legend"></div>
       <div id="toasts"></div>
     </div>
@@ -220,6 +220,7 @@ const T = {
             "Заранее видно, как гости соседних событий собираются приехать. Поток распределяется до того, как возникнет очередь."],
   simchip: ["Demo · simulated crowd", "Демо · гости смоделированы"],
   reset: ["↺ Reset", "↺ Сначала"],
+  now: ["Sat, Dec 12 · 10:40", "Сб, 12 дек · 10:40"],
   clock: ["80 minutes before doors open", "80 минут до открытия дверей"],
   r_guest: ["Guest", "Гость"], r_guest_s: ["link from the ticket", "ссылка из билета"],
   r_org: ["Organizer", "Организатор"], r_org_s: ["who parks where, when", "кто, куда и когда"],
@@ -228,38 +229,40 @@ const T = {
   lg_pk: ["Parking: drivers planning 11:30–11:45", "Парковка: водителей на 11:30–11:45"],
   lg_concert: ["Nearby concert lets out (simulated)", "Соседний концерт заканчивается (симуляция)"],
   lg_walk: ["Walking routes (OpenStreetMap)", "Пешие маршруты (OpenStreetMap)"],
-  lg_closed: ["Kept clear by the city", "Проезд оставлен свободным городом"],
+  lg_closed: ["Kept clear by the city", "Город держит проезд свободным"],
   g_eyebrow: ["Step 1 · Guest", "Шаг 1 · Гость"],
   g_title: ["Your arrival, before you leave home", "Ваш приезд — ещё до выезда"],
   g_sub: ["Opened from the link in the ticket.", "Открыто по ссылке из билета."],
   g_ticket: ["Your ticket", "Ваш билет"],
   g_plan: ["Your current plan", "Ваш текущий план"],
   g_plan_v: ["Wynwood Garage · arrive 11:30", "Wynwood Garage · приезд в 11:30"],
+  g_plan_e: ["Wynwood Garage · arrive 11:15", "Wynwood Garage · приезд в 11:15"],
+  g_plan_o: ["545 WYN Garage · arrive 11:35", "545 WYN Garage · приезд в 11:35"],
   g_alert_h: ["A concert next door ends at 11:30", "Рядом в 11:30 заканчивается концерт"],
-  g_alert: ["About 1,200 people leave Mana Wynwood, two blocks away, just as you arrive. {n} drivers plan the same garage entrance in your 15 minutes.",
-            "Около 1 200 человек выходят из Mana Wynwood в двух кварталах — как раз к вашему приезду. Ещё {n} водителей планируют тот же въезд в гараж в ваши 15 минут."],
+  g_alert: ["About 1,200 people leave Mana Wynwood, three blocks away, just as you arrive. {n} other drivers plan the same garage entrance in your 15 minutes.",
+            "Около 1 200 человек выходят из Mana Wynwood в трёх кварталах — как раз к вашему приезду. Ещё {n} водителей планируют тот же въезд в гараж в ваши 15 минут."],
   g_compare: ["Compare two ways out of the peak", "Сравните два способа уйти от пика"],
   o_early: ["Arrive earlier", "Приехать раньше"], o_other: ["Other parking", "Другая парковка"],
-  f_walk: ["Walk to venue", "Пешком до площадки"], f_same: ["Drivers in your window", "Водителей в ваше окно"],
+  f_walk: ["Walk to venue", "Пешком"], f_same: ["Drivers in your window", "Водителей в ваше окно"],
   f_queue: ["Entrance", "Въезд"], f_rate: ["Rate", "Тариф"],
-  rate_wg: ["on operator's page", "на странице оператора"], rate_545: ["$3/h · 12 h weekend $15", "$3/ч · 12 ч в выходные $15"],
+  rate_wg: ["see operator", "у оператора"], rate_545: ["$3/h, posted", "$3/ч, на сайте"],
   min: ["min", "мин"],
   lv_g: ["calm", "свободно"], lv_a: ["busy", "плотно"], lv_r: ["queue likely", "вероятна очередь"],
   g_choose: ["Choose an option to continue", "Выберите вариант, чтобы продолжить"],
   g_pay: ["Go to payment at the operator →", "Перейти к оплате у оператора →"],
   g_saved: ["Your choice is saved. The organizer already sees it in the forecast.", "Выбор сохранён. Организатор уже видит его в прогнозе."],
   g_booked_h: ["Booking confirmed", "Бронь подтверждена"],
-  g_booked: ["The operator confirmed your space. The organizer now counts you as booked, not just planned.",
-             "Оператор подтвердил место. Организатор теперь учитывает вас как бронь, а не просто как план."],
+  g_booked: ["Simulated confirmation. The organizer now counts you as booked, not just planned.",
+             "Подтверждение смоделировано. Организатор теперь учитывает вас как бронь, а не просто как план."],
   g_city: ["City notice: {s} is kept clear for emergency services, 11:00–13:00. Recommendations already avoid it.",
-           "Сообщение города: {s} оставлен свободным для экстренных служб, 11:00–13:00. Рекомендации уже обходят этот участок."],
+           "Сообщение города: {s} — проезд держат свободным для экстренных служб, 11:00–13:00. Рекомендации уже обходят этот участок."],
   next_org: ["Next: what the organizer sees →", "Дальше: что видит организатор →"],
   next_city: ["Next: what the city sees →", "Дальше: что видит город →"],
   next_guest: ["← Back to the guest", "← Вернуться к гостю"],
   m_demo: ["DEMO", "ДЕМО"],
   m_title: ["Handing you over to the parking operator", "Передаём вас оператору парковки"],
-  m_text: ["FlowAhead does not take payments. You pay on the operator's own page, and the operator sends back one thing: the booking is confirmed.",
-           "FlowAhead не принимает оплату. Вы платите на странице самого оператора, а он возвращает одно: бронь подтверждена."],
+  m_text: ["FlowAhead does not take payments. In the product you would pay on the operator's own page, and the operator would send back one thing: the booking is confirmed.",
+           "FlowAhead не принимает оплату. В продукте вы платите на странице самого оператора, а он возвращает одно: бронь подтверждена."],
   m_note: ["In this demo no page is opened and nothing is charged.", "В демо страница не открывается и деньги не списываются."],
   m_ok: ["Simulate a confirmed booking", "Смоделировать подтверждённую бронь"], m_cancel: ["Close", "Закрыть"],
   m_window: ["Arrival window", "Окно приезда"], m_op: ["Operator", "Оператор"],
@@ -284,8 +287,8 @@ const T = {
   t_acc_e: ["Guest accepted: arrive 11:15", "Гость принял: приезд в 11:15"],
   t_acc_o: ["Guest accepted: 545 WYN Garage", "Гость принял: 545 WYN Garage"],
   t_you: ["Your choice reached the organizer", "Ваш выбор виден организатору"],
-  t_book: ["Booking confirmed by the operator", "Бронь подтверждена оператором"],
-  t_closed: ["{s}: kept clear. {n} guests re-advised before departure", "{s}: проезд свободен. {n} гостей получили новый совет до выезда"],
+  t_book: ["Demo: booking marked as confirmed", "Демо: бронь отмечена как подтверждённая"],
+  t_closed: ["{s}: kept clear. {n} guests re-advised before departure", "{s}: парковка закрыта, проезд для экстренных служб. {n} гостей получили новый совет до выезда"],
   t_open: ["{s}: restriction lifted", "{s}: ограничение снято"],
   c_eyebrow: ["Step 3 · City coordinator", "Шаг 3 · Городской координатор"],
   c_title: ["Neighbouring events, one picture", "Соседние события — одна картина"],
@@ -304,9 +307,9 @@ const T = {
   c_readv: ["guests re-advised before departure", "гостей получили совет до выезда"],
   c_note: ["In the product these restrictions are not typed by hand: the Claude agent finds official notices on government sites with Tavily, and they flow into every guest's plan.",
            "В продукте ограничения не вводятся вручную: агент Claude находит официальные уведомления на государственных сайтах через Tavily, и они попадают в план каждого гостя."],
-  foot: ["Real: coordinates, streets and walking routes (OpenStreetMap), the 545 WYN posted rates. Simulated: guests' plans, bookings, the concert. An assumption: the comfortable level per entrance.",
-         "Реальное: координаты, улицы и пешие маршруты (OpenStreetMap), опубликованные тарифы 545 WYN. Смоделировано: планы гостей, брони, концерт. Допущение: комфортный уровень на въезд."],
-  closedtag: ["KEPT CLEAR", "ПРОЕЗД СВОБОДЕН"],
+  foot: ["Real: coordinates, streets and walking routes (OpenStreetMap), the 545 WYN posted rates. Simulated: guests' plans, bookings, the concert. An assumption: the comfortable level per entrance. Lot 245 NW 27th St is an address point only, not verified as open parking.",
+         "Реальное: координаты, улицы и пешие маршруты (OpenStreetMap), опубликованные тарифы 545 WYN. Смоделировано: планы гостей, брони, концерт. Допущение: комфортный уровень на въезд. Площадка 245 NW 27th St — только адресная точка, наличие парковки не подтверждено."],
+  closedtag: ["KEPT CLEAR", "БЕЗ ПАРКОВКИ"],
   concert_l: ["Concert ends 11:30", "Концерт до 11:30"],
   nomap: ["Map tiles need an internet connection. The story on the right works without them.", "Для карты нужен интернет. История справа работает и без неё."],
 };
@@ -328,7 +331,7 @@ const BASE = {
   "545-wyn-garage":  [10, 18, 24, 21, 8],
   "lot-245-nw-27th": [6, 11, 14, 12, 5],
   "nw-24th-st":      [5, 9, 12, 8, 3],
-  "nw-2nd-ave":      [4, 8, 10, 7, 2],
+  "nw-2nd-ave":      [3, 7, 10, 6, 2],
 };
 const BOOKED = {
   "wynwood-garage":  [12, 20, 38, 25, 8],
@@ -374,9 +377,8 @@ function initMap() {
   if (!window.L || !GEO || !GEO.venue) { document.getElementById("map").innerHTML = '<div style="padding:70px 24px;color:#93a0bd">' + t("nomap") + "</div>"; return; }
   map = L.map("map", { zoomControl: false, attributionControl: true, zoomSnap: 0.25 }).setView(GEO.venue.at, 16.5);
   L.control.zoom({ position: "topright" }).addTo(map);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-    maxZoom: 19, subdomains: "abcd",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics · streets and routes &copy; OpenStreetMap contributors",
   }).addTo(map);
   for (const id in GEO.streets) {
     const active = id === "nw-24th-st" || id === "nw-2nd-ave";
@@ -439,7 +441,7 @@ function paintMap(m) {
     (lines[id] || []).forEach(l => { l.setStyle(on ? { color: "#ff5d6c", weight: 6, opacity: 0.95 } : { color: "#35e0d0", weight: 4, opacity: 0.55 });
       const el = l.getElement(); if (el) el.classList.toggle("dash", on); });
     if (on && !closedMarks[id] && GEO.places[id])
-      closedMarks[id] = L.marker(GEO.places[id], { icon: L.divIcon({ className: "", html: '<div class="mk closed-tag" style="margin-top:-34px">' + t("closedtag") + "</div>", iconSize: [0, 0] }), zIndexOffset: 950 }).addTo(map);
+      closedMarks[id] = L.marker(GEO.places[id], { icon: L.divIcon({ className: "", html: '<div class="mk closed-tag" style="margin-top:-38px">' + t("closedtag") + "</div>", iconSize: [0, 0] }), zIndexOffset: 950 }).addTo(map);
     if (!on && closedMarks[id]) { closedMarks[id].remove(); delete closedMarks[id]; }
   }
   syncDots(m);
@@ -485,12 +487,12 @@ function guestPanel(m) {
   return '<div class="eyebrow">' + t("g_eyebrow") + "</div><h1>" + t("g_title") + '</h1><p class="sub">' + t("g_sub") + "</p>" +
     '<div class="card ticket"><div class="small muted">' + t("g_ticket") + '</div><h3 style="margin-top:2px">Claude Community × Tavily Build Day</h3>' +
     '<div class="small">The DOCK · 400 NW 26th St · Sat, Dec 12 · 12:00 PM</div>' +
-    '<div class="fact" style="margin-top:8px"><span>' + t("g_plan") + "</span><span>" + t("g_plan_v") + "</span></div></div>" +
+    '<div class="fact" style="margin-top:8px"><span>' + t("g_plan") + "</span><span>" + t(S.choice === "early" ? "g_plan_e" : S.choice === "other" ? "g_plan_o" : "g_plan_v") + (S.booked ? " ✓" : "") + "</span></div></div>" +
     (closed.length ? '<div class="card alert red small">' + t("g_city", { s: esc(closed.join(", ")) }) + "</div>" : "") +
-    '<div class="card alert"><h3>⚠ ' + t("g_alert_h") + '</h3><div class="small">' + t("g_alert", { n }) + "</div></div>" +
+    (S.booked ? "" : '<div class="card alert"><h3>⚠ ' + t("g_alert_h") + '</h3><div class="small">' + t("g_alert", { n }) + "</div></div>") +
     '<h3 style="margin:16px 0 8px;font-size:14.5px">' + t("g_compare") + '</h3><div class="opts">' + optCard("early", m) + optCard("other", m) + "</div>" +
     (S.booked
-      ? '<div class="card alert ok"><h3>✓ ' + t("g_booked_h") + '</h3><div class="small">' + t("g_booked") + "</div></div>"
+      ? '<div class="card alert ok"><h3>✓ ' + t("g_booked_h") + '<span class="demo">' + t("m_demo") + '</span></h3><div class="small">' + t("g_booked") + "</div></div>"
       : (S.choice ? '<div class="small muted" style="margin-top:10px">✓ ' + t("g_saved") + "</div>" : "") +
         '<button class="cta" data-act="pay"' + (S.choice ? "" : " disabled") + ">" + (S.choice ? t("g_pay") : t("g_choose")) +
         (S.choice ? '<span class="demo">' + t("m_demo") + "</span>" : "") + "</button>") +
@@ -500,7 +502,7 @@ function guestPanel(m) {
 function orgPanel() {
   const rows = PLACES.map(p => '<div class="prow"><div class="pname">' + p.name[lang === "ru" ? 1 : 0] + "<small>" + p.sub[0] + '</small></div><div class="bars">' +
     SLOTS.map((_, i) => '<div class="bar" id="bar-' + p.id + "-" + i + '"><div class="p"></div><div class="b"></div><div class="v"></div></div>').join("") +
-    '<div class="thr" style="bottom:' + (p.comfy / 90 * 100) + '%" data-l="' + t("comfy") + " " + p.comfy + '"></div></div></div>').join("");
+    '<div class="thr" style="bottom:' + (p.comfy / 90 * 100) + '%" data-l="' + p.comfy + '"></div></div></div>').join("");
   return '<div class="eyebrow">' + t("op_eyebrow") + "</div><h1>" + t("op_title") + '</h1><p class="sub">' + t("op_sub") + "</p>" +
     '<div class="kpis"><div class="kpi"><b id="k-plan">0</b><span>' + t("k_plan") + '</span></div><div class="kpi"><b id="k-book">0</b><span>' + t("k_book") +
     '</span></div><div class="kpi" id="k-peakbox"><b id="k-peak">0</b><span>' + t("k_peak") + "</span></div></div>" +
@@ -516,7 +518,7 @@ function orgAction(m) {
   if (!S.sent)
     return '<div class="card alert red"><h3>⚠ ' + t("op_warn_h") + '</h3><div class="small">' + t("op_warn", { n: peakNow, c: 60 }) + "</div>" +
       '<button class="cta" data-act="offer">' + t("op_offer") + '</button><div class="small muted" style="margin-top:8px;text-align:center">' + t("op_offer_s") + "</div></div>";
-  const before = BASE[WG][PEAK], pct = Math.round((before - peakNow) / before * 100);
+  const before = peakNow + acc, pct = Math.round(acc / before * 100);
   return '<div class="card alert ' + (S.done ? "ok" : "") + '"><div class="row"><h3 style="margin:0">' + (S.done ? "✓ " + t("op_done_h", { p: pct }) : t("op_sent")) +
     '</h3><b style="font-size:18px;font-variant-numeric:tabular-nums">' + acc + " " + t("op_of") + " " + OFFER.total + '</b></div><div class="prog"><i style="width:' + (acc / OFFER.total * 100) + '%"></i></div>' +
     '<div class="small muted">' + t("op_split", { e: S.early, o: S.other, w: OFFER.total - acc }) + "</div>" +
@@ -602,8 +604,8 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("[data-act]"); if (!el) { if (ev.target.id === "modal") $("modal").classList.remove("on"); return; }
   const a = el.dataset.act, v = el.dataset.v;
   if (a === "role") { S.role = v; render(); }
-  else if (a === "lang") { lang = lang === "en" ? "ru" : "en"; render(true); }
-  else if (a === "reset") { if (timer) clearInterval(timer); timer = null; const role = S.role; S = fresh(); S.role = role; $("modal").classList.remove("on"); render(true); }
+  else if (a === "lang") { lang = lang === "en" ? "ru" : "en"; for (const id in closedMarks) { closedMarks[id].remove(); delete closedMarks[id]; } render(true); }
+  else if (a === "reset") { if (timer) clearInterval(timer); timer = null; S = fresh(); for (const id in closedMarks) { closedMarks[id].remove(); delete closedMarks[id]; } $("modal").classList.remove("on"); render(true); }
   else if (a === "choose") { if (S.booked) return; const first = S.choice !== v; S.choice = v; render(); if (first) toast(t("t_you"), "info"); }
   else if (a === "pay") { if (S.choice) openPay(); }
   else if (a === "closemodal") $("modal").classList.remove("on");

@@ -6,8 +6,9 @@ Run: uv run streamlit run app.py
 from __future__ import annotations
 
 import html
+import math
 import os
-from datetime import time
+from datetime import date, time
 from pathlib import Path
 
 import pydeck as pdk
@@ -21,6 +22,7 @@ import crowd  # noqa: E402
 import mapview  # noqa: E402
 import official  # noqa: E402
 import planner  # noqa: E402  (after load_dotenv so CLAUDE_MODEL is picked up)
+import ui  # noqa: E402
 from i18n import language_note, language_switch, t  # noqa: E402
 from safetext import flat, link_url, md, soft  # noqa: E402
 
@@ -36,21 +38,40 @@ SEVERITY_ICONS = {"high": "🔴", "medium": "🟠", "low": "🟡"}
 OPTION_A, OPTION_B = planner.OPTION_NAMES
 STUB_WARNING = "Demo stub is on (USE_FAKE_CLAUDE=1): placeholder data, no live calls were made."
 
+GENERIC_GOALS = ["Be there by the start with the least stress", "Arrive early", "Leave home as late as safely possible"]
+GENERIC_APPROACHES = ["From the north", "From the south", "From the east", "From the west"]
+GENERIC_LOTS = ["Venue parking", "Garage nearby", "Street parking", "Drop-off / rideshare"]
+_GEO_VENUE = buildday.load_geo().get("venue") or {}
+
 # Ready-made examples. Each one brings its own event, approaches and parking options; the rest of the
-# screen (form, shared board, agent, plan) is the same for all of them.
+# screen (form, shared board, agent, plan) is the same for all of them. "custom" is any other address.
 SCENARIOS = {
     "buildday": {
-        "label": "Build Day at The DOCK, Wynwood (today)",
+        "label": "Build Day · The DOCK",
+        "title": buildday.EVENT_NAME, "sub": f"{buildday.VENUE_NAME} · {buildday.VENUE_ADDRESS}",
+        "url": buildday.EVENT_URL, "pin": buildday.VENUE_NAME,
+        "venue": (_GEO_VENUE.get("lat", 25.8011432), _GEO_VENUE.get("lon", -80.2022558)),
+        "address": f"{buildday.VENUE_NAME}, {buildday.VENUE_ADDRESS}",
         "event": buildday.EVENT_LINE, "origin": "Brickell", "arrive": time(11, 45),
         "approaches": buildday.APPROACHES, "lots": buildday.LOTS, "demo": buildday.simulated_trips,
-        "parking_map": True,
-        "goals": ["Be there by the start with the least stress", "Arrive early", "Leave home as late as safely possible"],
+        "parking_map": True, "goals": GENERIC_GOALS,
     },
     "stadium": {
-        "label": "Dolphins vs Bears, Hard Rock Stadium (Dec 13)",
-        "event": DEFAULT_EVENT, "origin": "Sunny Isles Beach", "arrive": time(11, 30),
+        "label": "Dolphins · Hard Rock",
+        "title": "Miami Dolphins vs Chicago Bears", "sub": "Hard Rock Stadium · Sunday Dec 13, 1:00 PM",
+        "pin": "Hard Rock Stadium", "venue": ui.HARD_ROCK,
+        "address": "Hard Rock Stadium, 347 Don Shula Dr, Miami Gardens, FL",
+        "event": DEFAULT_EVENT, "origin": "Sunny Isles", "arrive": time(11, 30),
         "approaches": crowd.APPROACHES, "lots": crowd.LOTS, "demo": crowd.demo_trips,
         "parking_map": False, "goals": GOALS,
+    },
+    "custom": {
+        "label": "Another address",
+        "title": "Another address", "sub": "Type an event or an address, or pick a venue below.",
+        "pin": "", "venue": None, "address": "",
+        "event": "", "origin": "Brickell", "arrive": time(18, 0),
+        "approaches": GENERIC_APPROACHES, "lots": GENERIC_LOTS, "demo": list,
+        "parking_map": False, "goals": GENERIC_GOALS,
     },
 }
 MAP_COLORS = {"venue": [217, 54, 62], "garage": [33, 113, 181], "lot": [123, 79, 196], "street": [0, 150, 136]}
@@ -59,6 +80,7 @@ CURB_COLOR = [20, 110, 60]      # a section where OpenStreetMap maps curb parkin
 FIT_TEXT = {True: "fits", False: "does not fit", None: "Unknown"}
 
 st.set_page_config(page_title="FlowAhead", page_icon="🚦", layout="wide")
+ui.apply_style()
 
 
 def render_step(step: planner.Step) -> None:
@@ -167,11 +189,18 @@ def render_plan(run: planner.Run, comparison: str = "") -> None:
             note += " " + t("Last checked: when FlowAhead last retrieved the page through Tavily.")
         st.caption(note)
 
-    c1, c2, c3, c4 = st.columns([1, 1, 1, 2])
-    c1.markdown(big_number(t("Leave by"), plan["leave_by"]), unsafe_allow_html=True)
-    c2.markdown(big_number(t("Arrive by"), plan["arrive_by"]), unsafe_allow_html=True)
-    c3.markdown(big_number(t("Travel time (estimate)"), plan["travel_time_estimate"]), unsafe_allow_html=True)
-    c4.markdown(big_number(t("Parking"), plan["parking"]["recommendation"], size="1.1rem"), unsafe_allow_html=True)
+    tiles = [
+        (t("Leave by"), plan["leave_by"], ""), (t("Arrive by"), plan["arrive_by"], ""),
+        (t("Travel time (estimate)"), plan["travel_time_estimate"], ""),
+        (t("Parking"), plan["parking"]["recommendation"], " wide"),
+    ]
+    st.markdown(
+        '<div class="fa-grid">' + "".join(
+            f'<div class="fa-tile{cls}"><div class="k">{html.escape(k)}</div>'
+            f'<div class="v">{html.escape(flat(v) or t("n/a"))}</div></div>' for k, v, cls in tiles
+        ) + "</div>",
+        unsafe_allow_html=True,
+    )
 
     left, right = st.columns(2)
     left.markdown(f"**{t('Parking details')}**\n\n{md(plan['parking']['details'])}")
@@ -242,8 +271,7 @@ def heat_color(n: int, top: int) -> str:
 
 def render_board(event: str, sc: dict) -> dict:
     """The shared board: what FlowAhead users declared for this event. Returns the counts."""
-    st.markdown(f"#### 👥 {t('Shared board: declared trips')}")
-    demo_on = crowd.event_key(event) == crowd.event_key(sc["event"]) and st.toggle(
+    demo_on = bool(sc["event"]) and crowd.event_key(event) == crowd.event_key(sc["event"]) and st.toggle(
         t("Include simulated demo trips"), value=True, key="demo_on"
     )
     trips = crowd.real_trips(event) + (sc["demo"]() if demo_on else [])
@@ -350,14 +378,33 @@ def curb_facts(p: dict) -> list[str]:
     ]
 
 
-def parking_deck(rows: list[dict], arrive: str, satellite: bool = False, focus: dict | None = None) -> pdk.Deck:
+def esc(value) -> str:
+    return html.escape(flat(value))
+
+
+def pin_text(text: str) -> str:
+    """A label next to a pin. The map's text layer draws only ASCII, so other text gets no label."""
+    text = flat(text)[:40]
+    return text if text.isascii() else ""
+
+
+def origin_marker(origin: dict | None) -> list[dict]:
+    """The blue dot where the trip starts, when the address was found on the map."""
+    if not origin:
+        return []
+    return [{"position": [origin["lon"], origin["lat"]], "name": html.escape(ui.tr("Your start")),
+             "info": html.escape(flat(origin["name"])[:120]), "color": ui.ORIGIN_COLOR, "text": "Start"}]
+
+
+def parking_deck(rows: list[dict], arrive: str, satellite: bool = False, focus: dict | None = None,
+                 origin: dict | None = None) -> pdk.Deck:
     """Garages and open lots as separate markers, street parking as colored lines, the venue in red."""
     geo = buildday.load_geo()
     venue = geo["venue"]
     markers = [{
         "position": [venue["lon"], venue["lat"]], "name": html.escape(f"{buildday.VENUE_NAME}: {t('the event')}"),
         "info": html.escape(buildday.VENUE_ADDRESS), "color": MAP_COLORS["venue"], "text": buildday.VENUE_NAME,
-    }]
+    }, *origin_marker(origin)]
     paths = []
     for r in rows:
         p = r["place"]
@@ -402,114 +449,149 @@ def parking_deck(rows: list[dict], arrive: str, satellite: bool = False, focus: 
     )
 
 
+def simple_deck(venue: tuple[float, float] | None, origin: dict | None, title: str) -> pdk.Deck:
+    """A plain map for a venue without parking data: the venue, the start, both in view."""
+    markers = origin_marker(origin)
+    if venue:
+        markers.insert(0, {"position": [venue[1], venue[0]], "name": esc(title), "info": "",
+                           "color": MAP_COLORS["venue"], "text": pin_text(title)})
+    if venue and origin:
+        km = ui.distance_km(venue, (origin["lat"], origin["lon"]))
+        lat, lon = (venue[0] + origin["lat"]) / 2, (venue[1] + origin["lon"]) / 2
+        zoom = max(8.5, min(14.0, 14.4 - math.log2(max(km, 0.5))))
+    elif venue:
+        lat, lon, zoom = venue[0], venue[1], 13.5
+    elif origin:
+        lat, lon, zoom = origin["lat"], origin["lon"], 12.0
+    else:
+        lat, lon, zoom = 25.7743, -80.1937, 10.5        # Miami
+    return pdk.Deck(
+        map_style=None,
+        initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=zoom),
+        tooltip={"html": "<b>{name}</b><br/>{info}", "style": {"fontSize": "12px"}},
+        layers=[
+            pdk.Layer("ScatterplotLayer", data=markers, get_position="position", get_fill_color="color",
+                      get_line_color=[255, 255, 255], stroked=True, line_width_min_pixels=3, get_radius=14,
+                      radius_min_pixels=10, radius_max_pixels=20, pickable=True),
+            pdk.Layer("TextLayer", data=[m for m in markers if m["text"]], get_position="position",
+                      get_text="text", get_size=12, get_color=[20, 20, 20], get_pixel_offset=[0, -22],
+                      background=True, get_background_color=[255, 255, 255, 220]),
+        ],
+    )
+
+
 def legend_dot(color: list[int], label: str, line: bool = False) -> str:
-    shape = "width:22px;height:5px;border-radius:3px" if line else "width:12px;height:12px;border-radius:50%"
-    return (f'<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:0.8rem">'
-            f'<span style="display:inline-block;{shape};background:rgb({color[0]},{color[1]},{color[2]})"></span>'
+    shape = "width:22px;height:5px;border-radius:3px" if line else "width:11px;height:11px;border-radius:50%"
+    return (f'<span><i style="display:inline-block;{shape};background:rgb({color[0]},{color[1]},{color[2]})"></i>'
             f'{html.escape(label)}</span>')
 
 
-def render_parking(trips: list[dict], arrive: str, leave: str, vehicle_ft: float, chosen: str) -> list[dict]:
-    """The Build Day example: map, cost of the whole stay, height check, declared demand, recommendation."""
-    rows = buildday.options(arrive, leave, vehicle_ft, trips)
+def walk_text(r: dict) -> str:
+    walk = r["walk"]
+    return t("about {} min ({} m)").format(walk["minutes"], walk["meters"]) if walk["minutes"] else t("walk: Unknown")
+
+
+def parking_card(r: dict, arrive: str, tag: str = "") -> str:
+    """One parking option as a card: name, cost of the stay, walk, declared cars, what the price is based on."""
+    p = r["place"]
+    color = ZONE_COLORS.get(p.get("zone"), MAP_COLORS[p["kind"]]) if p["kind"] == "street" else MAP_COLORS[p["kind"]]
+    meta = " · ".join(esc(x) for x in (
+        walk_text(r), t("declared cars at {1}: {0}").format(r["forecast"]["at_arrival"], arrive)))
+    meta += f"<br/>{esc(cost_note(r['cost']))}"
+    if r["fits"] is False:
+        meta += f'<br/><span class="fa-bad">{esc(t(FIT_TEXT[False]))}</span>'
+    elif r["fits"] is None:
+        meta += f"<br/>⚠️ {esc(t('Clearance height is not confirmed: check the sign before you enter.'))}"
+    src = link_url(p.get("source_url"))
+    if src:
+        meta += f'<br/><a href="{html.escape(src)}" target="_blank" rel="noopener">{esc(t("source"))} ↗</a>'
+    head = f'<div class="fa-tag">★ {esc(tag)}</div>' if tag else ""
+    return (
+        f'<div class="fa-card{" best" if tag else ""}">{head}<div class="fa-row">'
+        f'<div class="fa-name"><i class="fa-dot" style="background:rgb({color[0]},{color[1]},{color[2]})"></i>'
+        f'{esc(t(p["label"]))}</div><div class="fa-price">{esc(price(r["cost"]))}</div></div>'
+        f'<div class="fa-meta">{meta}</div></div>'
+    )
+
+
+def parking_stage(rows: list[dict], trips: list[dict], arrive: str, leave: str, vehicle_ft: float, chosen: str,
+                  origin: dict | None) -> None:
+    """Next to the form: the map, then the recommended parking for this stay."""
+    adv = buildday.advice(rows, chosen)
+    focus = adv["chosen"] or adv["best"]
+    if buildday.load_geo():
+        satellite = st.session_state.get("satellite_view", True)
+        st.pydeck_chart(parking_deck(rows, arrive, satellite, focus, origin), height=470)
+        zones = {r["place"].get("zone") for r in rows if r["place"]["kind"] == "street"}
+        street_legend = (       # only the kinds that are really on the map
+            (legend_dot(ZONE_COLORS["high"], t("street parking, high-demand zone after 6 PM"), line=True)
+             if "high" in zones else "")
+            + (legend_dot(ZONE_COLORS["low"], t("street parking, low-demand zone"), line=True)
+               if "low" in zones else "")
+            + (legend_dot(MAP_COLORS["street"], t("street parking"), line=True)
+               if zones - set(ZONE_COLORS) else "")
+        )
+        route = ""
+        links = buildday.directions_links(focus["place"]["id"]) if focus else None
+        if links and focus["place"]["kind"] != "street" and buildday.route(focus["place"]["id"]):
+            route = (
+                legend_dot(mapview.ROUTE_COLOR, t("walking route") + f": {focus['place']['short']} → "
+                           f"{buildday.VENUE_NAME}, {buildday.route(focus['place']['id'])['meters']} m", line=True)
+                + f'<span><a href="{links["apple"]}" target="_blank" rel="noopener">{t("Open in Apple Maps")} ↗</a></span>'
+                + f'<span><a href="{links["google"]}" target="_blank" rel="noopener">{t("Open in Google Maps")} ↗</a></span>'
+            )
+        st.toggle(t("Satellite view"), value=True, key="satellite_view")
+        st.markdown(
+            '<div class="fa-legend">' + legend_dot(MAP_COLORS["venue"], t("the event"))
+            + legend_dot(MAP_COLORS["garage"], t("garage")) + legend_dot(MAP_COLORS["lot"], t("open lot"))
+            + street_legend
+            + (legend_dot(CURB_COLOR, t("curb parking lanes mapped in OpenStreetMap"), line=True)
+               if buildday.mapped_curb_parking() else "")
+            + (legend_dot(ui.ORIGIN_COLOR, ui.tr("Your start")) if origin else "") + route + "</div>",
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            t("Numbers like \"~240 cars\" are an estimate of room at the curb, not free spaces. "
+              "© OpenStreetMap contributors.") + (" " + mapview.SATELLITE_CREDIT + "." if satellite else ""))
+    else:
+        st.info(t("Map data (wynwood_geo.json) is missing, so only the table is shown."))
+
+    best = adv["best"]
     if leave <= arrive:
         st.warning(t("The departure time must be later than the arrival time."))
-    left, right = st.columns([3, 2])
-    with left:
-        if buildday.load_geo():
-            satellite = st.toggle(t("Satellite view"), value=True, key="satellite_view")
-            adv_map = buildday.advice(rows, chosen)
-            focus = adv_map["chosen"] or adv_map["best"]
-            st.pydeck_chart(parking_deck(rows, arrive, satellite, focus), height=430)
-            links = buildday.directions_links(focus["place"]["id"]) if focus else None
-            if links and focus["place"]["kind"] != "street" and buildday.route(focus["place"]["id"]):
-                st.markdown(
-                    legend_dot(mapview.ROUTE_COLOR, t("walking route") + f": {focus['place']['short']} → "
-                               f"{buildday.VENUE_NAME}, {buildday.route(focus['place']['id'])['meters']} m", line=True)
-                    + f'<a href="{links["google"]}" target="_blank" style="font-size:0.8rem;margin-right:10px">'
-                      f'{t("Open in Google Maps")}</a>'
-                    + f'<a href="{links["apple"]}" target="_blank" style="font-size:0.8rem">'
-                      f'{t("Open in Apple Maps")}</a>',
-                    unsafe_allow_html=True,
-                )
-            zones = {r["place"].get("zone") for r in rows if r["place"]["kind"] == "street"}
-            street_legend = (       # only the kinds that are really on the map
-                (legend_dot(ZONE_COLORS["high"], t("street parking, high-demand zone after 6 PM"), line=True)
-                 if "high" in zones else "")
-                + (legend_dot(ZONE_COLORS["low"], t("street parking, low-demand zone"), line=True)
-                   if "low" in zones else "")
-                + (legend_dot(MAP_COLORS["street"], t("street parking"), line=True)
-                   if zones - set(ZONE_COLORS) else "")
-            )
-            curbs = buildday.mapped_curb_parking()
-            st.markdown(
-                legend_dot(MAP_COLORS["venue"], t("the event")) + legend_dot(MAP_COLORS["garage"], t("garage"))
-                + legend_dot(MAP_COLORS["lot"], t("open lot")) + street_legend
-                + (legend_dot(CURB_COLOR, t("curb parking lanes mapped in OpenStreetMap"), line=True) if curbs else ""),
-                unsafe_allow_html=True,
-            )
-            st.caption(
-                t("Labels like \"~240 cars\" are an estimate of room at the curb (length of the drawn section, "
-                  "6.7 m per car, both sides, 70% usable), not a count of real or free spaces.")
-                + (" " + mapview.SATELLITE_CREDIT + "." if satellite else ""))
-            if curbs:
-                st.caption(t(
-                    "Real geometry: © OpenStreetMap contributors. Lines mark the streets named for street parking. "
-                    "OpenStreetMap maps curb parking lanes only on this section: {}. For the other sections it does "
-                    "not say where parking is allowed, so check the signs. Hover for details."
-                ).format(", ".join(c["street"] for c in curbs)))
-            else:
-                st.caption(t(
-                    "Real geometry: © OpenStreetMap contributors. Lines mark the streets named for street parking; "
-                    "OpenStreetMap does not say which curb sections allow it, so check the signs. Hover for details."
-                ))
-        else:
-            st.info(t("Map data (wynwood_geo.json) is missing, so only the table is shown."))
-    with right:
-        adv = buildday.advice(rows, chosen)
-        best = adv["best"]
-        st.markdown(f"**{t('Recommended for your stay')}** · {arrive} → {leave}")
-        if leave <= arrive:
-            best = None         # no stay to recommend for; the warning above says why
-        elif best:
-            walk = best["walk"]["minutes"]
-            st.success(
-                f"**{md(t(best['label']))}**  \n{t('Cost for your stay')}: "
-                f"**{md(price(best['cost']))}** · "
-                + (t("about {} min walk").format(walk) if walk else t("walk: Unknown"))
-                + f"  \n{md(cost_note(best['cost']))}"
-                + (f"  \n⚠️ {t('Clearance height is not confirmed: check the sign before you enter.')}"
-                   if best["fits"] is None else "")
-            )
-        else:
-            st.warning(t("No option fits this vehicle height."))
-        mine = adv["chosen"]
-        if best and mine and adv["why"]:
-            reason = {
-                "height": t("Your choice does not fit a {:g} ft vehicle.").format(vehicle_ft),
-                "busiest": t("Your choice is the most requested one at {}: {} declared cars.").format(
-                    arrive, mine["forecast"]["at_arrival"])
-                + (" " + t("{} of {} declared are simulated").format(
-                    mine["forecast"]["simulated"], mine["forecast"]["declared"]) + "."
-                   if mine["forecast"]["simulated"] else ""),
-                "score": t("Another option ranks higher for this stay: a posted price, a shorter walk or fewer declared cars."),
-            }[adv["why"]]
-            st.warning(f"**{md(t(mine['label']))}**: {reason}")
-            st.markdown(f"**{t('Alternatives')}**")
-            for r in adv["alternatives"]:
-                walk = r["walk"]["minutes"]
-                st.markdown(
-                    f"- {md(t(r['label']))}: {md(price(r['cost']))}, "
-                    + (t("about {} min walk").format(walk) if walk else t("walk: Unknown"))
-                    + ", " + t("declared cars at {1}: {0}").format(r["forecast"]["at_arrival"], arrive)
-                    + (", " + t("clearance not confirmed") if r["fits"] is None else "")
-                )
-        real = sum(1 for x in trips if not x.get("demo"))
-        st.caption(t(
-            "Forecast from declared trips: {} by users, {} simulated. It is intent, not a count of free spaces. "
-            "Live occupancy was not found for these places, so it is shown as Unknown."
-        ).format(real, len(trips) - real))
+        best = None         # no stay to recommend for
+    elif best:
+        st.markdown(parking_card(best, arrive, tag=f"{t('Recommended for your stay')} · {arrive} → {leave}"),
+                    unsafe_allow_html=True)
+    else:
+        st.warning(t("No option fits this vehicle height."))
+    mine = adv["chosen"]
+    if best and mine and adv["why"]:
+        reason = {
+            "height": t("Your choice does not fit a {:g} ft vehicle.").format(vehicle_ft),
+            "busiest": t("Your choice is the most requested one at {}: {} declared cars.").format(
+                arrive, mine["forecast"]["at_arrival"])
+            + (" " + t("{} of {} declared are simulated").format(
+                mine["forecast"]["simulated"], mine["forecast"]["declared"]) + "."
+               if mine["forecast"]["simulated"] else ""),
+            "score": t("Another option ranks higher for this stay: a posted price, a shorter walk or fewer declared cars."),
+        }[adv["why"]]
+        st.warning(f"**{md(t(mine['label']))}**: {reason}")
+        st.markdown(f"**{t('Alternatives')}**")
+        st.markdown('<div class="fa-cards">' + "".join(parking_card(r, arrive) for r in adv["alternatives"])
+                    + "</div>", unsafe_allow_html=True)
+    real = sum(1 for x in trips if not x.get("demo"))
+    st.caption(t(
+        "Forecast from declared trips: {} by users, {} simulated. It is intent, not a count of free spaces. "
+        "Live occupancy was not found for these places, so it is shown as Unknown."
+    ).format(real, len(trips) - real))
 
+
+def parking_list(rows: list[dict], arrive: str) -> None:
+    """Every parking option as a card, best first; the full table is one tap away."""
+    st.markdown('<div class="fa-cards">' + "".join(
+        parking_card(r, arrive, tag=t("recommended") if i == 0 and r["fits"] is not False else "")
+        for i, r in enumerate(rows)) + "</div>", unsafe_allow_html=True)
     table = [
         f"| {t('Parking')} | {t('Cost for your stay')} | {t('Walk to the venue')} | {t('Vehicle height')} | "
         f"{t('Declared demand (forecast)')} | {t('Occupancy now')} |",
@@ -537,7 +619,8 @@ def render_parking(trips: list[dict], arrive: str, leave: str, vehicle_ft: float
             + (t("about {} min ({} m)").format(walk["minutes"], walk["meters"]) if walk["minutes"] else t(buildday.UNKNOWN))
             + f" | {height} | {demand} | {t(buildday.UNKNOWN)} |"
         )
-    st.markdown("\n".join(table), unsafe_allow_html=True)
+    with st.expander(t("Full table: published rates, clearance, sources")):
+        st.markdown("\n".join(table), unsafe_allow_html=True)
     st.caption(t(
         "Best first: options with a posted price, then the rest. Within each group the order is the cost of "
         "the stay + $0.50 per minute of walking + up to $5 for the most requested option at your arrival time; "
@@ -545,24 +628,41 @@ def render_parking(trips: list[dict], arrive: str, leave: str, vehicle_ft: float
         "may round up. Walking is an estimate along the street grid, not a routed path."
     ).replace("$", "\\$"))
     st.info(f"🏛️ {md(t(buildday.PILOT_NOTE))} [{t('source')}]({link_url(buildday.MPA_PILOT_URL)})")
-    with st.expander(t("What is real on this screen and what is not")):
-        for line in (
-            "**Real:** coordinates and street geometry from OpenStreetMap; rates and rules read on the operators' "
-            "pages and the Miami Parking Authority site; for Wynwood Garage, whose operator page could not be "
-            "read, figures from the reseller ParkMobile and a 2019 press release. A source link is shown where "
-            "one exists.",
-            "**Unknown:** live occupancy. It was not found on any page we could read, so the app never shows a "
-            "number of free spaces. A price that is not posted is Unknown too.",
-            "**Forecast:** declared demand, the sum of trips that app users announced in advance.",
-            "**Simulated:** the demo trips. They are generated in memory, never stored, and can be switched off "
-            "on the shared board below.",
-            "**Estimate:** road load by hour comes from Claude in the plan below; there is no live traffic feed. "
-            "Google Maps Places and Routes are not connected in this build, so walking times are grid estimates.",
-            "**Live:** press Plan my arrival and Claude researches today's rates, restrictions and local news "
-            "with Tavily, with sources.",
-        ):
-            st.markdown(f"- {t(line)}")
-    return rows
+
+
+def about_data() -> None:
+    """What is real on this screen and what is not, and where the map comes from."""
+    for line in (
+        "**Real:** coordinates and street geometry from OpenStreetMap; rates and rules read on the operators' "
+        "pages and the Miami Parking Authority site; for Wynwood Garage, whose operator page could not be "
+        "read, figures from the reseller ParkMobile and a 2019 press release. A source link is shown where "
+        "one exists.",
+        "**Unknown:** live occupancy. It was not found on any page we could read, so the app never shows a "
+        "number of free spaces. A price that is not posted is Unknown too.",
+        "**Forecast:** declared demand, the sum of trips that app users announced in advance.",
+        "**Simulated:** the demo trips. They are generated in memory, never stored, and can be switched off "
+        "on the shared board below.",
+        "**Estimate:** road load by hour comes from Claude in the plan below; there is no live traffic feed. "
+        "Google Maps Places and Routes are not connected in this build, so walking times are grid estimates.",
+        "**Live:** press Plan my arrival and Claude researches today's rates, restrictions and local news "
+        "with Tavily, with sources.",
+    ):
+        st.markdown(f"- {t(line)}")
+    st.caption(t("Labels like \"~240 cars\" are an estimate of room at the curb (length of the drawn section, "
+                 "6.7 m per car, both sides, 70% usable), not a count of real or free spaces."))
+    curbs = buildday.mapped_curb_parking()
+    if curbs:
+        st.caption(t(
+            "Real geometry: © OpenStreetMap contributors. Lines mark the streets named for street parking. "
+            "OpenStreetMap maps curb parking lanes only on this section: {}. For the other sections it does "
+            "not say where parking is allowed, so check the signs. Hover for details."
+        ).format(", ".join(c["street"] for c in curbs)))
+    else:
+        st.caption(t(
+            "Real geometry: © OpenStreetMap contributors. Lines mark the streets named for street parking; "
+            "OpenStreetMap does not say which curb sections allow it, so check the signs. Hover for details."
+        ))
+    st.caption(ui.tr("Addresses are looked up in OpenStreetMap (Nominatim)."))
 
 
 def crowd_context(approach: str, lot: str, arrive: str, c: dict) -> str:
@@ -575,12 +675,18 @@ def crowd_context(approach: str, lot: str, arrive: str, c: dict) -> str:
     return mine + "\n" + crowd.summary_for_agent(c)
 
 
-language_switch()
-st.title("🚦 FlowAhead")
-st.caption(t(
-    "Know the jam before it happens. Tell us where you are going: Claude researches the live web with Tavily "
-    "(official schedules, parking, closures, other events that day) and builds your arrival plan with sources."
-))
+def forget_plan() -> None:
+    """Another example is another trip: drop the plan that was built for the previous one."""
+    for key in ("run", "run_b", "trip_a", "trip_b", "preferred"):
+        st.session_state.pop(key, None)
+
+
+# --- The screen -------------------------------------------------------------------------------------------
+head, lang_box = st.columns([3, 1], vertical_alignment="center")
+with lang_box.container(key="lang", horizontal_alignment="right"):
+    language_switch()       # first, so every label below is already in the chosen language
+with head:
+    ui.brand(t("An arrival plan for a big event: Claude checks schedules, parking and closures with Tavily."))
 
 fake_mode = os.getenv("USE_FAKE_CLAUDE") == "1"
 missing = [k for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY") if not os.getenv(k)]
@@ -588,92 +694,125 @@ if missing and not fake_mode:
     st.error(t("Missing in .env: {}. For an offline demo set USE_FAKE_CLAUDE=1.").format(", ".join(missing)))
     st.stop()
 
-
-def forget_plan() -> None:
-    """Another example is another trip: drop the plan that was built for the previous one."""
-    for key in ("run", "run_b", "trip_a", "trip_b", "preferred"):
-        st.session_state.pop(key, None)
-
-
 scenario_id = st.radio(
     t("Ready-made examples"), list(SCENARIOS), format_func=lambda k: t(SCENARIOS[k]["label"]),
-    horizontal=True, key="scenario", on_change=forget_plan,
+    horizontal=True, key="scenario", on_change=forget_plan, label_visibility="collapsed",
 )
 sc = SCENARIOS[scenario_id]
+custom = scenario_id == "custom"
 
-panel = st.container()      # the example's own block; its map is added after the form is processed
-stay_arrive = stay_leave = None
+side, stage = st.columns([5, 8], gap="medium")
+with side:
+    panel = st.container(key="panel")
+
+stay_leave = None
 vehicle_ft = 6.0
-if sc["parking_map"]:
-    with panel:
-        st.markdown(f"#### 📍 {t('Live example: this Build Day, with the real parking around the venue')}")
-        st.markdown(
-            f"**{md(buildday.EVENT_NAME)}** · {t(buildday.EVENT_WHEN)} · {buildday.VENUE_NAME}, "
-            f"{buildday.VENUE_ADDRESS} · [{t('event page')}]({buildday.EVENT_URL})"
-        )
+with panel:
+    link = f' · <a href="{html.escape(sc["url"])}" target="_blank" rel="noopener">{esc(t("event page"))} ↗</a>' if sc.get("url") else ""
+    st.markdown(f'<div class="fa-title">{esc(t(sc["title"]))}</div>'
+                f'<div class="fa-sub">{esc(t(sc["sub"]))}{link}</div>', unsafe_allow_html=True)
+    if custom:
+        event = ui.address_field(
+            ui.tr("To"), "event_custom", ui.DESTINATIONS, "", ui.tr("Ready-made venues"),
+            placeholder=ui.tr("Event or address"), on_change=forget_plan)
+        place = ui.locate(event, ui.DESTINATIONS) if event else None
+        venue = (place["lat"], place["lon"]) if place else None
+        destination = event
+    else:
+        event = st.text_input(ui.tr("To"), value=sc["event"], max_chars=300, key=f"event_{scenario_id}")
+        venue, destination = sc["venue"], sc["address"]
+    origin = ui.address_field(
+        ui.tr("From"), f"origin_{scenario_id}", ui.ORIGINS, sc["origin"], ui.tr("Ready-made addresses"),
+        placeholder=ui.tr("Address or neighborhood"))
+    start = ui.locate(origin, ui.ORIGINS) if origin else None
+    ui.found_line(origin, start, venue)
+    if origin and destination:
+        links = ui.driving_links(origin, destination)
+        st.caption(ui.tr("Drive there:"))
+        g, h = st.columns(2)
+        g.link_button("Apple Maps", links["apple"], width="stretch")
+        h.link_button("Google Maps", links["google"], width="stretch")
+
+    if sc["parking_map"]:
         x, y, z = st.columns(3)
-        stay_arrive = x.time_input(t("I arrive at the parking at"), value=sc["arrive"], step=900, key="stay_arrive")
-        stay_leave = y.time_input(t("I leave at"), value=time(18, 0), step=900, key="stay_leave")
+        arrive = x.time_input(t("Arrive"), value=sc["arrive"], step=900, key="stay_arrive")
+        stay_leave = y.time_input(t("Leave"), value=time(18, 0), step=900, key="stay_leave")
         vehicle_ft = z.number_input(
-            t("Vehicle height, ft"), min_value=4.0, max_value=14.0, value=6.0, step=0.5, key="vehicle_ft"
+            t("Height, ft"), min_value=4.0, max_value=14.0, value=6.0, step=0.5, key="vehicle_ft",
+            help=t("Vehicle height, ft"),
         )
-
-with st.form("trip"):
-    a, b = st.columns([3, 2])
-    event = a.text_input(t("Event"), value=sc["event"], max_chars=300, key=f"event_{scenario_id}")
-    origin = b.text_input(
-        t("Starting from (a neighborhood is enough)"), value=sc["origin"], max_chars=120, key=f"origin_{scenario_id}"
-    )
-    goals = sc["goals"]
-    goal_labels = [t(g) for g in goals]     # the trip is always by the user's own car: no travel mode to choose
-    goal = goals[goal_labels.index(st.selectbox(t("What matters most?"), goal_labels, key=f"goal_{scenario_id}"))]
-    st.markdown(f"**{t('Your route and parking')}** · " + t("declare them, and other drivers see the load in advance"))
-    h, i, j = st.columns([2, 2, 1])
-    approach_opts = [crowd.UNDECIDED, *sc["approaches"]]
-    lot_opts = [crowd.UNDECIDED, *sc["lots"]]
-    approach = approach_opts[[t(x) for x in approach_opts].index(
-        h.selectbox(t("Approach to the venue"), [t(x) for x in approach_opts], key=f"approach_{scenario_id}"))]
-    lot = lot_opts[[t(x) for x in lot_opts].index(
-        i.selectbox(t("Parking or drop-off"), [t(x) for x in lot_opts], key=f"lot_{scenario_id}"))]
-    if sc["parking_map"]:       # arrival and departure are set next to the map
-        arrive, leave = stay_arrive, stay_leave
-        j.markdown(f"**{t('Your stay')}**  \n{arrive:%H:%M} → {leave:%H:%M}")
     else:
-        arrive, leave = j.time_input(t("At the lot by"), value=sc["arrive"], step=900), None
-    share = st.checkbox(t("Add my trip to the shared board (anonymous: approach, parking, time)"), value=True)
-    k, m = st.columns([1, 3])
-    go = k.form_submit_button(t("Plan my arrival"), type="primary")
-    declare_only = m.form_submit_button(t("Only declare my trip"))
+        arrive = st.time_input(t("At the lot by"), value=sc["arrive"], step=900, key=f"arrive_{scenario_id}")
+    leave = stay_leave
 
-if (go or declare_only) and share:
-    if approach == crowd.UNDECIDED or lot == crowd.UNDECIDED:
-        st.info(t("Trip not added to the board: choose an approach and a parking option first."))
-    elif st.session_state.get("declared") == (event, approach, lot, f"{arrive:%H:%M}", f"{leave:%H:%M}" if leave else ""):
-        st.info(t("This trip is already on the shared board."))      # a second click must not count twice
-    else:
-        try:
-            crowd.add_trip(
-                event, approach, lot, arrive.strftime("%H:%M"), 1,       # one declared trip is one car
-                leave=leave.strftime("%H:%M") if leave else "", approaches=sc["approaches"], lots=sc["lots"],
-            )
-        except ValueError as exc:
-            st.warning(t(str(exc)))
+    with st.form("trip", border=False):
+        goals = sc["goals"]
+        goal_labels = [t(g) for g in goals]     # the trip is always by the user's own car: no travel mode to choose
+        approach_opts = [crowd.UNDECIDED, *sc["approaches"]]
+        lot_opts = [crowd.UNDECIDED, *sc["lots"]]
+        with st.expander(t("Trip settings: goal, approach, parking")):
+            goal = goals[goal_labels.index(st.selectbox(t("What matters most?"), goal_labels, key=f"goal_{scenario_id}"))]
+            approach = approach_opts[[t(x) for x in approach_opts].index(
+                st.selectbox(t("Approach to the venue"), [t(x) for x in approach_opts], key=f"approach_{scenario_id}"))]
+            lot = lot_opts[[t(x) for x in lot_opts].index(
+                st.selectbox(t("Parking or drop-off"), [t(x) for x in lot_opts], key=f"lot_{scenario_id}"))]
+            share = st.checkbox(t("Add my trip to the shared board (anonymous: approach, parking, time)"), value=True)
+            st.caption(t("Declare your approach and parking, and other drivers see the load in advance."))
+        go = st.form_submit_button(t("Plan my arrival"), type="primary", width="stretch")
+        declare_only = st.form_submit_button(t("Only declare my trip"), width="stretch")
+
+    if (go or declare_only) and not event:
+        st.warning(t("Type the event or the address first."))
+        go = declare_only = False
+    if (go or declare_only) and share:
+        if approach == crowd.UNDECIDED or lot == crowd.UNDECIDED:
+            st.info(t("Trip not added to the board: choose an approach and a parking option first."))
+        elif st.session_state.get("declared") == (event, approach, lot, f"{arrive:%H:%M}", f"{leave:%H:%M}" if leave else ""):
+            st.info(t("This trip is already on the shared board."))      # a second click must not count twice
         else:
-            st.session_state["declared"] = (event, approach, lot, f"{arrive:%H:%M}", f"{leave:%H:%M}" if leave else "")
-            st.success(t("Your trip is on the shared board. Thank you: the next drivers will see it."))
+            try:
+                crowd.add_trip(
+                    event, approach, lot, arrive.strftime("%H:%M"), 1,       # one declared trip is one car
+                    leave=leave.strftime("%H:%M") if leave else "", approaches=sc["approaches"], lots=sc["lots"],
+                )
+            except ValueError as exc:
+                st.warning(t(str(exc)))
+            else:
+                st.session_state["declared"] = (event, approach, lot, f"{arrive:%H:%M}", f"{leave:%H:%M}" if leave else "")
+                st.success(t("Your trip is on the shared board. Thank you: the next drivers will see it."))
 
-parking_facts = ""
+arrive_s = arrive.strftime("%H:%M")
+same_event = bool(sc["event"]) and crowd.event_key(event) == crowd.event_key(sc["event"])
+parking_facts, parking_rows = "", []
+with stage:
+    if sc["parking_map"]:
+        leave_s = leave.strftime("%H:%M")
+        stay_trips = crowd.real_trips(event) + (sc["demo"]() if same_event and st.session_state.get("demo_on", True) else [])
+        parking_rows = buildday.options(arrive_s, leave_s, float(vehicle_ft), stay_trips)
+        parking_stage(parking_rows, stay_trips, arrive_s, leave_s, float(vehicle_ft), lot, start)
+        if same_event and leave_s > arrive_s:     # only for this very event
+            parking_facts = buildday.facts_for_agent(parking_rows, arrive_s, leave_s, float(vehicle_ft))
+    else:
+        st.pydeck_chart(simple_deck(venue, start, destination.split(",")[0] if custom else sc["pin"]), height=470)
+        legend = legend_dot(MAP_COLORS["venue"], t("the event")) if venue else ""
+        legend += legend_dot(ui.ORIGIN_COLOR, ui.tr("Your start")) if start else ""
+        st.markdown(f'<div class="fa-legend">{legend}</div>', unsafe_allow_html=True)
+        if custom and event and not venue:
+            st.caption(ui.tr("Not found on the map. Claude will still use the address as written."))
+        st.caption("© OpenStreetMap contributors. " + ui.tr("Addresses are looked up in OpenStreetMap (Nominatim)."))
+
+plan_box = st.container()       # the agent's progress and the plan, right under the map
+
 if sc["parking_map"]:
-    arrive_s, leave_s = arrive.strftime("%H:%M"), leave.strftime("%H:%M")
-    demo_shown = crowd.event_key(event) == crowd.event_key(sc["event"]) and st.session_state.get("demo_on", True)
-    stay_trips = crowd.real_trips(event) + (sc["demo"]() if demo_shown else [])
-    with panel:
-        parking_rows = render_parking(stay_trips, arrive_s, leave_s, float(vehicle_ft), lot)
-    if crowd.event_key(event) == crowd.event_key(sc["event"]) and leave_s > arrive_s:     # only for this very event
-        parking_facts = buildday.facts_for_agent(parking_rows, arrive_s, leave_s, float(vehicle_ft))
-
-board = render_board(event, sc)
-st.divider()
+    tab_parking, tab_board, tab_about = st.tabs([t("Parking options"), t("Shared board"), t("About the data")])
+    with tab_parking:
+        parking_list(parking_rows, arrive_s)
+    with tab_about:
+        about_data()
+else:
+    (tab_board,) = st.tabs([t("Shared board")])
+with tab_board:
+    board = render_board(event, sc)
 
 
 def research(trip: dict, key: str, label: str) -> None:
@@ -694,52 +833,53 @@ def research(trip: dict, key: str, label: str) -> None:
         st.error(failure)   # outside the status box so it stays visible
 
 
-if go:
-    for key in ("run", "run_b", "trip_a", "trip_b", "preferred"):
-        st.session_state.pop(key, None)
-    st.session_state["trip_a"] = {
-        "event": event, "origin": origin, "goal": goal,
-        "crowd": "\n".join(x for x in (crowd_context(approach, lot, arrive.strftime("%H:%M"), board), parking_facts) if x),
-    }
-    research(st.session_state["trip_a"], "run", t("Claude is researching live sources…"))
+with plan_box:
+    if go:
+        forget_plan()
+        st.session_state["trip_a"] = {
+            # a venue alone names no date: say which day is meant
+            "event": event + (f" (the visit is today, {date.today():%A, %B %d, %Y}, arriving by {arrive_s})" if custom else ""),
+            "origin": origin, "goal": goal,
+            "crowd": "\n".join(x for x in (crowd_context(approach, lot, arrive_s, board), parking_facts) if x),
+        }
+        research(st.session_state["trip_a"], "run", t("Claude is researching live sources…"))
 
-run = st.session_state.get("run")
-trip = st.session_state.get("trip_a")     # "trip" itself is the form's key
-if run:
-    if trip:    # a second option for the same trip is optional: one plan works as before
-        with st.expander(t("Compare with a second option for the same trip")):
-            with st.form("option_b"):
-                st.caption(t("Same event and starting point. Change what matters most, or describe another change."))
-                goal_b = goals[goal_labels.index(st.selectbox(
-                    t("What matters most?"), goal_labels, index=(goals.index(trip["goal"]) + 1) % len(goals) if trip["goal"] in goals else 0, key="goal_b"
-                ))]
-                note_b = st.text_input(
-                    t("Anything else to change? (optional)"), max_chars=160, key="note_b",
-                    placeholder=t("Arrive 15 minutes earlier  ·  Another lot, a longer walk is fine"),
-                )
-                go_b = st.form_submit_button(t("Build Option B"))
-        if go_b:
-            note_b = note_b.strip()
-            if goal_b == trip["goal"] and not note_b:
-                st.warning(t("Change at least one thing to get a second option."))
-            else:
-                st.session_state.pop("run_b", None)
-                st.session_state.pop("preferred", None)
-                st.session_state["trip_b"] = {
-                    **trip, "goal": goal_b, "note": note_b,
-                    "change": note_b or "the goal as given above",
-                }
-                research(st.session_state["trip_b"], "run_b", t("Claude is researching Option B…"))
+    run = st.session_state.get("run")
+    trip = st.session_state.get("trip_a")     # "trip" itself is the form's key
+    if run:
+        if trip:    # a second option for the same trip is optional: one plan works as before
+            with st.expander(t("Compare with a second option for the same trip")):
+                with st.form("option_b", border=False):
+                    st.caption(t("Same event and starting point. Change what matters most, or describe another change."))
+                    goal_b = goals[goal_labels.index(st.selectbox(
+                        t("What matters most?"), goal_labels, index=(goals.index(trip["goal"]) + 1) % len(goals) if trip["goal"] in goals else 0, key="goal_b"
+                    ))]
+                    note_b = st.text_input(
+                        t("Anything else to change? (optional)"), max_chars=160, key="note_b",
+                        placeholder=t("Arrive 15 minutes earlier  ·  Another lot, a longer walk is fine"),
+                    )
+                    go_b = st.form_submit_button(t("Build Option B"))
+            if go_b:
+                note_b = note_b.strip()
+                if goal_b == trip["goal"] and not note_b:
+                    st.warning(t("Change at least one thing to get a second option."))
+                else:
+                    st.session_state.pop("run_b", None)
+                    st.session_state.pop("preferred", None)
+                    st.session_state["trip_b"] = {
+                        **trip, "goal": goal_b, "note": note_b,
+                        "change": note_b or "the goal as given above",
+                    }
+                    research(st.session_state["trip_b"], "run_b", t("Claude is researching Option B…"))
 
-    run_b, trip_b = st.session_state.get("run_b"), st.session_state.get("trip_b")
-    shown, comparison = run, ""
-    if run_b and trip and trip_b:
-        comparison = render_comparison(run, run_b, trip, trip_b)
-        if st.session_state.get("preferred") == OPTION_B:
-            shown = run_b
-        st.divider()
-        st.markdown(f"#### {t('Full plan:')} {t(OPTION_B if shown is run_b else OPTION_A)}")
-    with st.expander(t("How the agent got here ({} steps)").format(len(shown.steps))):
-        for step in shown.steps:
-            render_step(step)
-    render_plan(shown, comparison)
+        run_b, trip_b = st.session_state.get("run_b"), st.session_state.get("trip_b")
+        shown, comparison = run, ""
+        if run_b and trip and trip_b:
+            comparison = render_comparison(run, run_b, trip, trip_b)
+            if st.session_state.get("preferred") == OPTION_B:
+                shown = run_b
+            st.markdown(f"#### {t('Full plan:')} {t(OPTION_B if shown is run_b else OPTION_A)}")
+        with st.expander(t("How the agent got here ({} steps)").format(len(shown.steps))):
+            for step in shown.steps:
+                render_step(step)
+        render_plan(shown, comparison)
