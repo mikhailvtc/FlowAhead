@@ -13,9 +13,9 @@ Track: **Ready for Anything** (road closures and city-wide information).
 
 | What | Where |
 |---|---|
-| **Demo video**, 55 seconds with voice-over: how it works, step by step | [docs/FlowAhead-demo.mp4](docs/FlowAhead-demo.mp4) |
-| **Slides**, the same five steps as a click-through page | [docs/FlowAhead-slideshow.html](docs/FlowAhead-slideshow.html) (download and open in a browser) |
-| **Demo story**: guest, organizer and city on one map, no server needed | [story.html](story.html) (download and open in a browser) |
+| **Demo video**, 55 seconds with voice-over: how it works, step by step | [Play in the browser](https://mikhailvtc.github.io/FlowAhead/docs/FlowAhead-demo.mp4), file: [docs/FlowAhead-demo.mp4](docs/FlowAhead-demo.mp4) |
+| **Slides**, the same five steps as a click-through page | [Open in the browser](https://mikhailvtc.github.io/FlowAhead/docs/FlowAhead-slideshow.html), file: [docs/FlowAhead-slideshow.html](docs/FlowAhead-slideshow.html) |
+| **Demo story**: guest, organizer and city on one map, no server needed | [Open in the browser](https://mikhailvtc.github.io/FlowAhead/story.html), file: [story.html](story.html) |
 | **2-minute pitch** | [PITCH.md](PITCH.md) |
 | **Source code** | <https://github.com/mikhailvtc/FlowAhead> |
 | **Starter this was built from** | [Tavily Agent Starter](https://github.com/lakshyaag-tavily/tavily-hackathon-starter) |
@@ -24,6 +24,14 @@ Track: **Ready for Anything** (road closures and city-wide information).
 The video and the slides were recorded on the offline stub (`USE_FAKE_CLAUDE=1`), so the plan in them is
 placeholder data and is labelled "Demo data". They show the earlier screen with Russian labels; the
 interface is English-only now. To see real answers with sources, run the app (see [Run](#run)).
+
+### The screens as they are now
+
+[![Demo story: the guest's step](docs/story.jpg)](https://mikhailvtc.github.io/FlowAhead/story.html)
+
+| Desktop screen | Phone screen |
+|---|---|
+| <img src="docs/desktop.jpg" alt="Desktop screen: the trip form, the map of Wynwood and the recommended parking" width="640"> | <img src="docs/phone.jpg" alt="Phone screen: the map and the recommended parking" width="220"> |
 
 ## The problem
 
@@ -170,6 +178,7 @@ says so; no API calls are made.
 |---|---|
 | `mobile.py` | Main screen, for a phone: map, recommended parking, live agent steps, the plan |
 | `story.py`, `storypage.py`, `story_template.html` | Demo story screen: three roles on one map; `story.html` is the built standalone page |
+| `index.html`, `.nojekyll`, `docs/` | GitHub Pages entry (redirects to the demo story), screenshots, demo video and slides |
 | `app.py` | Desktop screen: form, shared board, live agent steps, the plan, comparison of two options |
 | `planner.py` | Agent loop, tool definitions, plan schema and validation, Markdown export |
 | `official.py` | Government-site scan, notice schema and filtering |
