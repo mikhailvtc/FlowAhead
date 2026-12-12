@@ -1,84 +1,102 @@
-# Tavily Agent Starter
+# FlowAhead
 
-A minimal starter repo for building AI agents with live web access via [Tavily](https://tavily.com).
+**Know the jam before it happens.** Tell FlowAhead which big event you are going to and where you start.
+A Claude agent researches the live web with Tavily and returns an arrival plan: when to leave, where to
+park, what could go wrong, each point with its source.
 
-Every example runs the same agent two ways: without web access, then with Tavily search and extract tools wired in. The whole point is to give you a clean base you can clone, run in two minutes, and fork into whatever you're building.
+Built at the Claude Community × Tavily Build Day in Miami (December 12, 2026).
+Track: **Ready for Anything** (road closures and city-wide information).
 
-## Setup (10 minutes)
+## The problem
 
-You need two keys and [uv](https://docs.astral.sh/uv/).
+On Sunday, December 13, 2026, about 65,000 people drive to Hard Rock Stadium for Dolphins vs Bears, in the same week the G20
+summit closes roads around Miami. A navigation app tells you about a jam once you are in it. What you need
+in order to avoid it is published in advance, but scattered: the stadium says which lots are sold out, the
+county and the Turnpike publish which closures apply on which day, the team says when lots and gates open.
 
-1. **Claude API key:** create one in the [Anthropic Console](https://console.anthropic.com/) → `ANTHROPIC_API_KEY`. At a Build Day, claim your event credits first with the link your host shares, then create the key in that same Console organization.
-2. **Tavily API key:** sign up free at [app.tavily.com](https://app.tavily.com/) → `TAVILY_API_KEY`. At a Build Day, redeem the event code your host gives you for extra credits.
-3. **Claude Code + the Tavily plugin** (optional, recommended): inside a Claude Code session run `/plugin install tavily --marketplace tavily-ai/skills`.
-4. **Clone and install:**
+FlowAhead reads those pages for you the day before and turns them into one plan.
 
-   ```bash
-   git clone https://github.com/lakshyaag-tavily/tavily-hackathon-starter
-   cd tavily-hackathon-starter
-   uv sync
-   cp .env.example .env    # paste both keys
-   ```
+## What you get
 
-5. **Smoke test:** you should see a cited answer.
+- **Leave by / arrive by / travel time / where to park**, sized from the expected crowd.
+- **Official notices**: summits, VIP visits, security zones and closures, only from government pages.
+- **Expected road load near the venue, hour by hour.** This is the model's estimate from event size, timing
+  and the sources, and the screen says so. There is no live traffic feed.
+- **Timeline** of official milestones and your own steps.
+- **Risks** and **other events that day**, with links.
+- **Assumptions**: what could not be confirmed.
+- **Sources**, with an "official" badge for government domains, and a Markdown export.
+- The agent's steps are shown live while it works.
 
-   ```bash
-   uv run quickstart/claude.py "What shipped in AI this week?"
-   ```
+## How it works
 
-No Claude credits yet? One working key per team is enough: pair with a teammate and tell your host.
+```
+form ──▶ official.scan            two Tavily searches restricted to government domains
+     ──▶ Claude agent loop        tavily_search / tavily_extract, up to 5 research turns
+     ──▶ submit_plan              structured JSON, validated in code
+     ──▶ Streamlit screen         plan, notices, sources, export
+```
 
-`quickstart/claude.py`, the Deep Agents script and the notebook all run on Claude with just those two keys. Prefer [Nebius Token Factory](https://tokenfactory.nebius.com/)? Add `NEBIUS_API_KEY` and use `quickstart/agent.py` (Nebius only) or `--provider nebius`.
+- **Claude decides** what to search and which pages to read in full. Default model `claude-haiku-5-5`;
+  set `CLAUDE_MODEL` to use another one.
+- **Tavily `search`** with advanced depth, recency and domain filters. **Tavily `extract`** with a query,
+  so only the relevant parts of a page reach the model.
+- The government scan is fixed code, not a model decision, so it runs on every request.
 
-## Where to start
+Guardrails:
 
-| Folder / File | What's inside | Best for |
-|---|---|---|
-| [`quickstart/`](quickstart/) | Plain Python tool-calling loops using `anthropic` (`claude.py`) or `openai` on Nebius (`agent.py`) + `tavily-python` | Dropping into FastAPI, Slack/Discord bots, or custom scripts without an agent framework |
-| [`langchain-deepagents/`](langchain-deepagents/) | Interactive Jupyter notebook (`tavily_agent.ipynb`) and CLI script (`agent.py`) built on [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) | Multi-step planning, sub-agents, and live walkthroughs |
-| [`IDEAS.md`](IDEAS.md) | The Build Day challenge, three tracks with problem areas, and 6 API examples | Picking a track and scaffolding fast with your coding agent |
+- Web content is passed to the model as untrusted data, and the prompt says never to follow instructions in it.
+- A link is shown only if its URL came back from a tool call. An official notice must cite a government
+  page; the badge is decided by code from the domain, not by the model.
+- Limits: 5 research turns, 150 seconds, 8000 output tokens per call. A malformed plan gets one repair round.
+- API keys are read from `.env` on the server and never sent to the browser.
 
-More to try once `.env` is ready:
+## Run
+
+You need [uv](https://docs.astral.sh/uv/) and two keys: `ANTHROPIC_API_KEY` and `TAVILY_API_KEY`.
 
 ```bash
-# Claude + Tavily: the same question without web, then with Tavily
-uv run quickstart/claude.py --compare
-
-# LangChain Deep Agents on Claude (multi-step planning)
-uv run langchain-deepagents/agent.py
-uv run jupyter lab langchain-deepagents/tavily_agent.ipynb
-
-# Nebius Token Factory + Tavily (needs NEBIUS_API_KEY)
-uv run quickstart/agent.py --compare
+uv sync
+cp .env.example .env        # paste both keys
+uv run streamlit run app.py
 ```
 
-## Using Tavily in your coding agent
+One request takes about 45 to 60 seconds.
 
-This repo ships with [`.agents/skills/`](.agents/skills/), [`.mcp.json`](.mcp.json), [`AGENTS.md`](AGENTS.md), and [`CLAUDE.md`](CLAUDE.md), so coding agents already have Tavily SDK docs and MCP config when you open the project.
-
-If you want Tavily set up globally across your coding agents (Claude Code, Cursor, Codex):
+Tests (no network needed):
 
 ```bash
-npx @tavily/cli init
-
-# On a remote/SSH VM without a local browser (use SSH port forwarding or set TAVILY_API_KEY):
-npx @tavily/cli init --no-browser
+uv run --with pytest pytest tests -q
 ```
 
-**Using Claude Code?** You can also install the official plugin directly inside a session to get the skills, hosted MCP server, and session hook together:
+No credits or no network? Set `USE_FAKE_CLAUDE=1` in `.env`. The screen then shows placeholder data and
+says so; no API calls are made.
 
-```text
-/plugin install tavily --marketplace tavily-ai/skills
-```
+## Files
 
-Or from the Anthropic marketplace: `claude plugin install tavily@claude-plugins-official`.
+| File | What it does |
+|---|---|
+| `app.py` | Streamlit screen: form, live agent steps, the plan |
+| `planner.py` | Agent loop, tool definitions, plan schema and validation, Markdown export |
+| `official.py` | Government-site scan, notice schema and filtering |
+| `fake.py` | Offline stub for `USE_FAKE_CLAUDE=1` |
+| `tests/` | Unit tests |
 
-**Want just the skills (or ready-made workflows)?** Browse [skills.tavily.com](https://skills.tavily.com) or install from the CLI:
+`quickstart/` and `langchain-deepagents/` are the organizers' starter examples this project was built from
+([Tavily Agent Starter](https://github.com/lakshyaag-tavily/tavily-hackathon-starter)).
 
-```bash
-npx skills add tavily-ai/skills -y
-npx skills add tavily-ai/official-workflows --skill tavily-competitor-analysis -y
-```
+## Limits
+
+- No live traffic data. Drive times and road load are reasoned estimates, labelled as such.
+- The list of government domains covers Miami-Dade. Another city needs its own list.
+- Motorcade routes are never published, so the app reports only announced restrictions.
+- Some agency advisories are PDFs that cannot always be read; the plan then says the dates were not confirmed.
+
+## What is next
+
+The larger idea is collective: people share their trip plans in advance, and the system spreads arrivals
+across time slots, parking lots and approaches, so that advice given to thousands of people does not just
+move the jam to another road. Event organizers get the forecast of arrivals and parking demand.
 
 ## License
 
