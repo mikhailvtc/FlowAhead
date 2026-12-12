@@ -7,6 +7,24 @@ park, what could go wrong, each point with its source.
 Built at the Claude Community × Tavily Build Day in Miami (December 12, 2026).
 Track: **Ready for Anything** (road closures and city-wide information).
 
+## Demo and links
+
+[![FlowAhead demo video: 55 seconds, with voice-over](docs/demo-poster.jpg)](docs/FlowAhead-demo.mp4)
+
+| What | Where |
+|---|---|
+| **Demo video**, 55 seconds with voice-over: how it works, step by step | [docs/FlowAhead-demo.mp4](docs/FlowAhead-demo.mp4) |
+| **Slides**, the same five steps as a click-through page | [docs/FlowAhead-slideshow.html](docs/FlowAhead-slideshow.html) (download and open in a browser) |
+| **Demo story**: guest, organizer and city on one map, no server needed | [story.html](story.html) (download and open in a browser) |
+| **2-minute pitch** | [PITCH.md](PITCH.md) |
+| **Source code** | <https://github.com/mikhailvtc/FlowAhead> |
+| **Starter this was built from** | [Tavily Agent Starter](https://github.com/lakshyaag-tavily/tavily-hackathon-starter) |
+| **Built with** | [Claude API](https://docs.claude.com/) (agent loop with tools) and [Tavily](https://docs.tavily.com/) (search and extract) |
+
+The video and the slides were recorded on the offline stub (`USE_FAKE_CLAUDE=1`), so the plan in them is
+placeholder data and is labelled "Demo data". They show the earlier screen with Russian labels; the
+interface is English-only now. To see real answers with sources, run the app (see [Run](#run)).
+
 ## The problem
 
 On Sunday, December 13, 2026, about 65,000 people drive to Hard Rock Stadium for Dolphins vs Bears, in the same week the G20
