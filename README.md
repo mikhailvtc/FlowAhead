@@ -1,5 +1,7 @@
 # FlowAhead
 
+### ▶ Live demo: <https://mikhailvtc.github.io/FlowAhead/>
+
 **Know the jam before it happens.** Tell FlowAhead which big event you are going to and where you start.
 A Claude agent researches the live web with Tavily and returns an arrival plan: when to leave, where to
 park, what could go wrong, each point with its source.
